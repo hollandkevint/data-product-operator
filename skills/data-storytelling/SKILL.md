@@ -53,6 +53,14 @@ Never use dual Y-axes. Two metrics, two charts. Dual axes let you imply any corr
 
 Label data directly on the chart. A legend across the room is useless.
 
+## Editorial Diagrams
+
+When the audience needs to see a relationship such as lineage, decision ownership,
+metric drivers, or a system handoff, use [Excalidraw Design](https://github.com/hollandkevint/excalidraw-design).
+Pass the audience, one-sentence finding, evidence and intended surface to that skill.
+Use its DPM Core type guidance and keep the editable scene with the source spec.
+For exact values or comparisons, use the chart guidance above and an exact-scale plotting tool.
+
 ## Presentation Anti-Patterns
 
 **Charts without a "so what."** Every chart needs a headline that states the finding. "Figure 3: Revenue by Region" tells the audience nothing. "Northeast revenue dropped 12% after formulary change" tells them what to see.
