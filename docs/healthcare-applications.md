@@ -17,6 +17,8 @@ Use [Analyst](../skills/analyst/SKILL.md) to connect a definition, source snapsh
 
 Add [Databricks review](../skills/databricks-data-product-review/SKILL.md) when the evidence lives in that approved environment. Use DuckDB only with explicitly selected files and an approved storage boundary. Do not change a clinical definition to make it fit a platform.
 
+To hand a healthcare dataset to another team or agent, use the [dataset knowledge pack](../skills/dataset-knowledge-pack/SKILL.md). Its demo packs the public synthetic GiBleed OMOP extract. The skill itself is domain-agnostic.
+
 ## Three worked graph applications
 
 ### Before launch: Quality-reporting denominator

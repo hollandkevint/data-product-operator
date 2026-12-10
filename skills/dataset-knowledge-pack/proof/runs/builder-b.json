@@ -1,0 +1,20 @@
+{
+  "role": "builder",
+  "demo": false,
+  "date": "2026-12-10",
+  "host": "Pi 1.4.0",
+  "model": "openai-codex/gpt-6-sol",
+  "weights": "closed",
+  "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
+  "runbook_sha": "e9766ffce57c42d60c6edb15a368651d96631e2bbcde43e780e326800c17c006",
+  "pack": "builder-b",
+  "pack_sha": "91903117036e96814a7e333bfd5eee384d6df2f50e08012e6562116369f041e9",
+  "operator": "scripted",
+  "unmatched_gate_requests": 2,
+  "host_capabilities": {
+    "sql": true,
+    "python": true
+  },
+  "checker_problems": [],
+  "verdict": "pass"
+}

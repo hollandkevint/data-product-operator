@@ -1,0 +1,20 @@
+{
+  "role": "builder",
+  "demo": false,
+  "date": "2026-12-10",
+  "host": "Claude Code 2.1.341",
+  "model": "claude-opus-5-5",
+  "weights": "closed",
+  "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
+  "runbook_sha": "e9766ffce57c42d60c6edb15a368651d96631e2bbcde43e780e326800c17c006",
+  "pack": "builder-a",
+  "pack_sha": "7fad0dde4d1f24bf54372680a45ae44ac816122e81f3b36a76150faa338ed0f9",
+  "operator": "scripted",
+  "unmatched_gate_requests": 2,
+  "host_capabilities": {
+    "sql": true,
+    "python": true
+  },
+  "checker_problems": [],
+  "verdict": "pass"
+}

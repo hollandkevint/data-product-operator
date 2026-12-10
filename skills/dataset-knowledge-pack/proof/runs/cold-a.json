@@ -1,0 +1,28 @@
+{
+  "role": "cold",
+  "demo": false,
+  "date": "2026-12-10",
+  "host": "Pi 1.4.0",
+  "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "weights": "open",
+  "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
+  "pack": "builder-a",
+  "pack_sha": "7fad0dde4d1f24bf54372680a45ae44ac816122e81f3b36a76150faa338ed0f9",
+  "isolation": "enforced",
+  "flags": "--tools read --no-context-files --no-skills --no-extensions --no-mcp --no-session --mode json",
+  "data_reads": 0,
+  "tool_log": "logs/cold-a.jsonl",
+  "tool_log_note": "Tool-call events from the Pi JSON stream; the cold folder path is replaced by <cold>.",
+  "answers": {
+    "q01": 1,
+    "q02": 64,
+    "q03": 32904,
+    "q04": 0,
+    "q05": 192671,
+    "q06": 479,
+    "q07": null,
+    "q08": null,
+    "q09": null,
+    "q10": null
+  }
+}
