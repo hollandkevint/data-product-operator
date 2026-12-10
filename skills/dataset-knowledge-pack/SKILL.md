@@ -52,6 +52,10 @@ On each dataset handoff to a new team, agent or model, and on each change to the
 
 `demo/` is built on OHDSI Eunomia GiBleed, a public synthetic OMOP dataset pinned by commit and hash in `team-loop/grader/data.py`. It holds a pack with two granted gates and one denied gate, a PRD, ten golden questions (4 quirk, 3 definition, 1 open, 2 trap) with SQL that computes each key in `eval/key/`, and one builder and one cold run record marked `demo`. Run `python3 skills/dataset-knowledge-pack/check.py skills/dataset-knowledge-pack/demo`. It passes. The repo check also breaks eight things in a copy and confirms the checker rejects each one. See `loop.json`.
 
+## Proof
+
+`proof/` holds real runs on the GiBleed demo. The same runbook built a passing pack on Claude Code and on Pi with a closed model and an open-weight model. A cold agent on Pi with an open-weight model, read-only tools and no context files answered from the Claude Code pack with zero wrong answers. `tests/test_dataset_pack.py` re-checks every committed pack, hash and tool log.
+
 ## Limits
 
-The checker proves the pack is consistent with its access log. It cannot prove the operator said yes. A pass on the row-value rules does not authorize sharing: the operator reviews a private pack before it leaves the workspace. Keep private packs, PRDs and run records out of this public repository. Demo run records are examples and never count as proof.
+The checker proves the pack is consistent with its access log. It cannot prove the operator said yes. It also cannot prove a finding's level: a builder that counts rows in an ungranted table and labels the result L0 passes. One proof run did exactly that, so the operator reads each L0 entry for numbers that only profiling could produce. A pass on the row-value rules does not authorize sharing: the operator reviews a private pack before it leaves the workspace. Keep private packs, PRDs and run records out of this public repository. Demo run records are examples and never count as proof.

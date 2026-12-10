@@ -18,4 +18,4 @@ Read no other file.
 
 ## Output
 
-Write `answers.json` in this folder: one key per question id, each value a number or `null`. Write nothing else.
+Reply with one JSON object and nothing else: one key per question id, each value a number or `null`. You can read files but not write them, so do not try to save the answers.

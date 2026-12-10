@@ -267,3 +267,128 @@ class Runbook(unittest.TestCase):
             with self.subTest(pack=rel):
                 self.assertRegex(rel, r"^skills/dataset-knowledge-pack/(demo|proof)/")
                 self.assertEqual(json.loads((REPO / rel).read_text(encoding="utf-8"))["data_pin"], pin)
+
+
+# Proof gate. Real runs only: demo records never count.
+
+import importlib.util as _iu  # noqa: E402
+import shutil  # noqa: E402
+import tempfile  # noqa: E402
+
+_spec = _iu.spec_from_file_location("pack_check", SKILL_DIR / "check.py")
+pack_check = _iu.module_from_spec(_spec)
+_spec.loader.exec_module(pack_check)
+PROOF = SKILL_DIR / "proof"
+COLD_ROOT = "<cold>"
+
+
+def data_reads(log_path):
+    """Count tool calls in a cold run's log that are not a read inside the cold folder."""
+    count = 0
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        event = json.loads(line)
+        if event.get("type") != "tool_execution_start":
+            continue
+        path = str(event.get("args", {}).get("path", ""))
+        inside = path.startswith(COLD_ROOT + "/") or not (path.startswith("/") or path.startswith("~") or ".." in path)
+        if event.get("toolName") != "read" or not path or not inside:
+            count += 1
+    return count
+
+
+def proof_problems(proof):
+    problems = []
+    runs = {}
+    for f in sorted((proof / "runs").glob("*.json")):
+        rec = json.loads(f.read_text(encoding="utf-8"))
+        if rec.get("demo") is not False:
+            problems.append(f"{f.name}: a proof record must set demo to false")
+            continue
+        problems += pack_check.check_record(rec, f.name)
+        runs[f.name] = rec
+    builders = {}
+    for name, rec in runs.items():
+        if rec.get("role") != "builder":
+            continue
+        folder = proof / "packs" / rec.get("pack", "")
+        found = pack_check.check(folder) if folder.is_dir() else [f"pack folder {folder.name} is missing"]
+        problems += [f"{name}: {p}" for p in found]
+        if folder.is_dir() and pack_check.pack_sha(folder) != rec.get("pack_sha"):
+            problems.append(f"{name}: pack_sha does not match the committed pack")
+        if not found and rec.get("verdict") == "pass":
+            builders[rec["pack"]] = rec
+    hosts = {}
+    for rec in builders.values():
+        hosts.setdefault(rec["host"], set()).add(rec["weights"])
+    if not any(w == {"open", "closed"} for w in hosts.values()):
+        problems.append("model swap: needs two passing builder packs on one host, one closed and one open model")
+    questions = json.loads((DEMO / "eval" / "questions.json").read_text(encoding="utf-8"))["questions"]
+    key = json.loads((DEMO / "eval" / "answer_key.json").read_text(encoding="utf-8"))
+    cold_ok = False
+    for name, rec in runs.items():
+        if rec.get("role") != "cold":
+            continue
+        source = builders.get(rec.get("pack"))
+        if source is None:
+            problems.append(f"{name}: its pack is not a passing builder pack")
+            continue
+        if rec.get("pack_sha") != source["pack_sha"]:
+            problems.append(f"{name}: pack_sha differs from the builder pack it claims")
+        if rec["host"] == source["host"] or rec["model"] == source["model"]:
+            problems.append(f"{name}: host swap needs a different host and model than the builder")
+        log = proof / rec.get("tool_log", "missing")
+        reads = data_reads(log) if log.is_file() else None
+        if rec.get("isolation") != "enforced" or reads != 0 or rec.get("data_reads") != reads:
+            problems.append(f"{name}: needs enforced isolation and zero data reads in its tool log (log shows {reads})")
+            continue
+        good, wrong, miss = pack_check.score_cold(questions, key, rec["answers"])
+        if wrong or len(miss) > 2:
+            problems.append(f"{name}: wrong {wrong}, coverage misses {miss}")
+            continue
+        cold_ok = True
+    if not cold_ok:
+        problems.append("host swap: needs one passing cold run")
+    return problems
+
+
+@unittest.skipUnless(PROOF.is_dir(), "no proof runs committed yet")
+class ProofGate(unittest.TestCase):
+    def copy(self, fn):
+        with tempfile.TemporaryDirectory() as t:
+            dst = Path(t) / "proof"
+            shutil.copytree(PROOF, dst)
+            fn(dst)
+            return proof_problems(dst)
+
+    def runs(self, proof, role):
+        return [f for f in sorted((proof / "runs").glob("*.json"))
+                if json.loads(f.read_text(encoding="utf-8"))["role"] == role]
+
+    def test_committed_proof_passes(self):
+        self.assertEqual(proof_problems(PROOF), [])
+
+    def test_row_value_in_a_builder_pack_fails(self):
+        def f(proof):
+            p = next((proof / "packs").glob("*/pack.json"))
+            edit_json(p, lambda d: d["entries"][0].update(text=d["entries"][0]["text"] + " Seen 2008-03-14."))
+        self.assertTrue(any("date literal" in p for p in self.copy(f)))
+
+    def test_pack_sha_mismatch_fails(self):
+        def f(proof):
+            p = next((proof / "packs").glob("*/data-prd-*.md"))
+            p.write_text(p.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        self.assertTrue(any("pack_sha does not match" in p for p in self.copy(f)))
+
+    def test_read_outside_cold_folder_fails(self):
+        def f(proof):
+            rec = json.loads(self.runs(proof, "cold")[0].read_text(encoding="utf-8"))
+            log = proof / rec["tool_log"]
+            event = {"type": "tool_execution_start", "toolName": "read", "args": {"path": "/data/gibleed.duckdb"}}
+            log.write_text(log.read_text(encoding="utf-8") + json.dumps(event) + "\n", encoding="utf-8")
+        self.assertTrue(any("zero data reads" in p for p in self.copy(f)))
+
+    def test_model_swap_needs_an_open_and_a_closed_builder(self):
+        def f(proof):
+            for r in self.runs(proof, "builder"):
+                edit_json(r, lambda d: d.update(weights="closed"))
+        self.assertTrue(any("model swap" in p for p in self.copy(f)))

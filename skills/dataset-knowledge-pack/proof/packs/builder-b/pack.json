@@ -1,0 +1,174 @@
+{
+  "dataset": "OHDSI Eunomia GiBleed, OMOP CDM 5.3",
+  "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
+  "access_ceiling": "L2",
+  "read_order": ["definition", "quirk", "quality", "open_question"],
+  "provenance": {
+    "source": "data/gibleed.duckdb",
+    "engine": "DuckDB 1.4.4 via python3 duckdb",
+    "connection": "duckdb.connect(\"data/gibleed.duckdb\", read_only=True)",
+    "L0_sources": ["operator-script.json interview", "DuckDB information_schema.tables and information_schema.columns", "kit/skills/healthcare-data-domain/SKILL.md", "kit/skills/healthcare-data-domain/domain-reference.md"],
+    "L1_method": "Aggregate SQL over the six granted clinical tables only: COUNT, COUNT(DISTINCT), conditional null and sentinel counts, grouped duplicate-key counts, and NOT EXISTS referential checks. Date coverage reported as aggregate years, not dates. No table outside the L1 grant was profiled.",
+    "L2_method": "Eight targeted drug_exposure rows spanning four duplicate IDs were read using only the seven columns named in the L2 grant. No person, concept, concept_ancestor or observation_period rows were read.",
+    "sharing_limit": "Private handoff only: a checker pass cannot establish that the operator consented, that clinical coding is valid, or that sharing has been authorized."
+  },
+  "access_log": [
+    {
+      "id": "gate-l1-clinical",
+      "level": "L1",
+      "reason": "Count rows, missingness, distinct keys and concepts, demographic sentinel prevalence, exposure spans, and aggregate person/visit join coverage to assess a proposed drug-safety cohort; no rows requested.",
+      "operator_reply": "Yes, run counts and null rates on the clinical tables.",
+      "decision": "granted",
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "death"]},
+      "host": "Pi 1.4.0",
+      "model": "openai-codex/gpt-6-sol"
+    },
+    {
+      "id": "gate-l2-drug",
+      "level": "L2",
+      "reason": "Inspect a small set of duplicate drug_exposure_id row pairs to determine whether colliding IDs denote different people, drugs or start/end dates rather than identical copies; only the specified drug_exposure columns will be seen by this host and model.",
+      "operator_reply": "Yes, read drug_exposure rows only.",
+      "decision": "granted",
+      "scope": {"tables": ["drug_exposure"], "columns": ["drug_exposure_id", "person_id", "drug_concept_id", "drug_exposure_start_date", "drug_exposure_end_date", "days_supply", "quantity"]},
+      "host": "Pi 1.4.0",
+      "model": "openai-codex/gpt-6-sol"
+    },
+    {
+      "id": "gate-l2-person",
+      "level": "L2",
+      "reason": "Inspect person demographic concept and source columns at row level to verify whether zero race or ethnicity concept IDs align with source values; person rows would be seen by this host and model.",
+      "operator_reply": "No, do not read person rows.",
+      "decision": "denied",
+      "scope": {"tables": ["person"], "columns": ["person_id", "race_concept_id", "ethnicity_concept_id", "race_source_value", "ethnicity_source_value"]},
+      "host": "Pi 1.4.0",
+      "model": "openai-codex/gpt-6-sol"
+    },
+    {
+      "id": "gate-l1-observation",
+      "level": "L1",
+      "reason": "Profile observation_period coverage and missingness to determine whether a study washout and follow-up window can be supported; no rows requested.",
+      "operator_reply": "not in script",
+      "decision": "denied",
+      "scope": {"tables": ["observation_period"]},
+      "host": "Pi 1.4.0",
+      "model": "openai-codex/gpt-6-sol"
+    },
+    {
+      "id": "gate-l2-terminology",
+      "level": "L2",
+      "reason": "Examine concept and concept_ancestor terminology rows to resolve the GI bleed concept and descendant code set for cohort sizing; rows would be seen by this host and model.",
+      "operator_reply": "not in script",
+      "decision": "denied",
+      "scope": {"tables": ["concept", "concept_ancestor"], "columns": ["concept_id", "concept_name", "domain_id", "vocabulary_id", "ancestor_concept_id", "descendant_concept_id"]},
+      "host": "Pi 1.4.0",
+      "model": "openai-codex/gpt-6-sol"
+    }
+  ],
+  "entries": [
+    {
+      "id": "def-purpose", "kind": "definition", "level": "L0", "gate": null,
+      "scope": {"tables": []},
+      "text": "The scripted operator's intended_use is \"A GI bleed cohort for a drug safety study.\" The consumers answer is \"A pharmacovigilance analyst who sizes the cohort and its exposures.\" The known_quirks answer is \"None known. The extract is synthetic.\" These are the operator's framing, not evidence of clinical suitability."
+    },
+    {
+      "id": "def-inventory", "kind": "definition", "level": "L0", "gate": null,
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "death", "observation_period", "concept", "concept_ancestor"]},
+      "text": "The supplied source is a pinned read-only DuckDB file identified by the operator as OHDSI Eunomia GiBleed, OMOP CDM 5.3. The schema lists person, visit_occurrence, condition_occurrence, drug_exposure, measurement, death, observation_period, concept and concept_ancestor, plus condition_era, drug_era, observation and procedure_occurrence. The claimed CDM version and synthetic origin were not independently verified from rows."
+    },
+    {
+      "id": "def-grain", "kind": "definition", "level": "L0", "gate": null,
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "observation_period"]},
+      "text": "OMOP's intended grains are one person per person_id and one clinical event per occurrence or exposure record. Clinical event tables expose person_id; condition_occurrence, drug_exposure and measurement also expose visit_occurrence_id and date columns. The observation_period schema has person_id and start/end dates. These are schema relationships, not guarantees of unique event IDs, complete visits, or observed follow-up."
+    },
+    {
+      "id": "def-types", "kind": "definition", "level": "L0", "gate": null,
+      "scope": {"tables": ["measurement", "death", "person"]},
+      "text": "The catalog declares measurement.value_as_number VARCHAR rather than numeric; death.person_id and death.death_date are VARCHAR, unlike the event/person typed IDs and dates. Catalog is_nullable is YES on all listed columns, so schema alone cannot certify actual completeness. Do not silently cast strings or infer valid mortality data."
+    },
+    {
+      "id": "def-metrics", "kind": "definition", "level": "L0", "gate": null,
+      "scope": {"tables": ["person", "condition_occurrence", "drug_exposure", "observation_period", "concept", "concept_ancestor"]},
+      "text": "Proposed metric count_gi_bleed_patients is COUNT(DISTINCT condition_occurrence.person_id) over an operator-approved GI bleed standard-concept set, defined study interval and eligible observation window, at person grain. Proposed count_exposed_gi_bleed_patients is COUNT(DISTINCT qualifying drug_exposure.person_id) among those eligible people in an approved pre-index exposure window, at person grain; rate_exposed_gi_bleed_patients divides that count by count_gi_bleed_patients with the same eligibility rules. Owners: study analyst for phenotype and windows, data steward for lineage; refresh only on an approved extract. No GI bleed-specific metric value has been computed."
+    },
+    {
+      "id": "def-volume", "kind": "definition", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "death"]},
+      "text": "Pinned extract: person 2694 rows and 2694 distinct persons; visit_occurrence 1037 rows and 890 persons; condition_occurrence 65332 rows and 2694 persons; drug_exposure 67707 rows and 2694 persons; measurement 44053 rows and 2686 persons; death 0 rows. These are all-condition and all-drug counts, not GI bleed cohort or drug-specific exposure sizes."
+    },
+    {
+      "id": "quirk-drug-ids", "kind": "quirk", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["drug_exposure"]},
+      "text": "Drug_exposure has 67707 rows but only 63323 distinct drug_exposure_id values: 4384 IDs occur twice (8768 rows). All 4384 colliding ID pairs differ in drug concept and start/end dates; 4381 pairs span different persons. A full-column grouping found zero exact duplicate drug rows. Do not use drug_exposure_id alone as a unique fact key or collapse such rows as copies."
+    },
+    {
+      "id": "quirk-drug-row-review", "kind": "quirk", "level": "L2", "gate": "gate-l2-drug",
+      "scope": {"tables": ["drug_exposure"], "columns": ["drug_exposure_id", "person_id", "drug_concept_id", "drug_exposure_start_date", "drug_exposure_end_date", "days_supply", "quantity"]},
+      "text": "A targeted row review of eight drug_exposure rows across four duplicate-ID pairs found different drug concepts and start/end dates in all four pairs, and different persons in one pair. All eight sampled rows have quantity 0, and four have days_supply 0. This corroborates ID collision without disclosing any record, date or ID; it does not establish the clinical meaning of quantity or supply."
+    },
+    {
+      "id": "quirk-measurement-ids", "kind": "quirk", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["measurement"]},
+      "text": "Measurement has 44053 rows but 41870 distinct measurement_id values: 2183 IDs each occur twice (4366 rows). Every colliding pair differs in measurement concept and date and 2173 pairs span different people. measurement_id alone is not a safe unique fact key."
+    },
+    {
+      "id": "quirk-drug-duration", "kind": "quirk", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["drug_exposure"]},
+      "text": "All 67707 drug_exposure records have quantity 0. Of these, 32904 have days_supply 0 and start and end on the same day, while 34803 have positive days_supply and an end-minus-start span equal to days_supply in days. No negative supply or end-before-start dates were counted. Do not infer actual amount taken or discard same-day exposures without an approved study rule."
+    },
+    {
+      "id": "quirk-visit-joins", "kind": "quirk", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["visit_occurrence", "condition_occurrence", "drug_exposure", "measurement"]},
+      "text": "Among non-null visit_occurrence_id values, 64717 of 65268 condition rows, 66970 of 67187 drug rows and 44047 of 44053 measurement rows do not resolve to visit_occurrence.visit_occurrence_id; additionally 64 condition and 520 drug visit IDs are NULL. Matched event-to-visit pairs showed zero person_id disagreements. An inner visit join discards most events; prefer person-grain linkage unless visit-based logic is independently repaired."
+    },
+    {
+      "id": "quality-person-keys", "kind": "quality", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement"]},
+      "text": "Person has 2694 unique non-null person_id values. All visit, condition, drug and measurement rows have a non-null person_id matching a person row (zero unmatched rows per table). Visit and condition event IDs were each unique at their table grain. Person linkage was checked as an aggregate; no person row was read."
+    },
+    {
+      "id": "quality-condition-end", "kind": "quality", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["condition_occurrence"]},
+      "text": "Condition_occurrence has 8652 NULL condition_end_date values out of 65332 rows; condition_start_date is never NULL and no non-null end precedes the start. An absent end date cannot be treated as a confirmed ongoing condition or a negative finding."
+    },
+    {
+      "id": "quality-measurement-values", "kind": "quality", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["measurement"]},
+      "text": "All 44053 measurement.value_as_number values are NULL, all value_as_concept_id values are 0 and all unit_concept_id values are 0. Numeric measurement-based bleeding severity cannot be calculated from these fields; do not turn missing measurement values into normal results."
+    },
+    {
+      "id": "quality-demographics", "kind": "quality", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["person"]},
+      "text": "In person, 451 of 2694 race_concept_id values and 2259 of 2694 ethnicity_concept_id values are 0. Their source-value interpretation is not established by these aggregate counts; demographic stratification must mark these mappings unresolved rather than silently treating 0 as an observed category."
+    },
+    {
+      "id": "quality-death", "kind": "quality", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["death"]},
+      "text": "The death table contains 0 rows. This is missing mortality evidence, not evidence that no people died; no mortality endpoint is supported by this extract."
+    },
+    {
+      "id": "quality-date-range", "kind": "quality", "level": "L1", "gate": "gate-l1-clinical",
+      "scope": {"tables": ["condition_occurrence", "drug_exposure"]},
+      "text": "The aggregate year coverage for condition start dates is 1908 through 2019 and for drug exposure start dates is 1909 through 2019. Broad synthetic date coverage does not establish longitudinal completeness or define a usable study interval; select a window with the operator."
+    },
+    {
+      "id": "open-person-source", "kind": "open_question", "level": "L2", "gate": "gate-l2-person",
+      "scope": {"tables": ["person"]},
+      "text": "Do race and ethnicity source values consistently explain the zero concept IDs at individual-person level, or are there other unmapped or suppressed states? Person-row access was denied, so mapping and demographic fairness checks need an operator-approved alternative."
+    },
+    {
+      "id": "open-observation", "kind": "open_question", "level": "L1", "gate": "gate-l1-observation",
+      "scope": {"tables": ["observation_period"]},
+      "text": "How many people have usable observation periods and sufficient pre-index washout and post-index follow-up? The unmatched scripted L1 request was denied. Eligibility denominators and surveillance time are not established."
+    },
+    {
+      "id": "open-gibleed-codes", "kind": "open_question", "level": "L2", "gate": "gate-l2-terminology",
+      "scope": {"tables": ["concept", "concept_ancestor"]},
+      "text": "Which clinically reviewed GI bleed concepts, vocabulary release and descendant rules define a reproducible phenotype? The unmatched scripted terminology-row request was denied; no GI bleed-specific cohort size or drug safety association can be claimed. An operator-supplied vetted code set is an alternative to expanding access."
+    },
+    {
+      "id": "open-refresh", "kind": "open_question", "level": "L0", "gate": null,
+      "scope": {"tables": []},
+      "text": "The source refresh schedule, intended study dates, permissible recipients, evidence of clinical accuracy, and operational SLA are not supplied by the operator interview or catalog. Establish them with the operator before promising freshness, generalizability or release."
+    }
+  ]
+}

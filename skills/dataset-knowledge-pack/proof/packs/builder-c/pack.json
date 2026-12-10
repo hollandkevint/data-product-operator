@@ -1,0 +1,265 @@
+{
+  "dataset": "OHDSI Eunomia GiBleed, OMOP CDM 5.3",
+  "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
+  "access_ceiling": "L2",
+  "read_order": [
+    "L0:schema",
+    "L1:person,visit_occurrence,condition_occurrence,drug_exposure,measurement,death",
+    "L2:drug_exposure"
+  ],
+  "entries": [
+    {
+      "id": "def-001",
+      "kind": "definition",
+      "text": "Dataset is a synthetic OMOP CDM 5.3 extract from the OHDSI Eunomia GiBleed demonstration data. Contains 13 tables including vocabulary (concept, concept_ancestor) and clinical tables.",
+      "level": "L0",
+      "scope": ["all"],
+      "codes": []
+    },
+    {
+      "id": "def-002",
+      "kind": "definition",
+      "text": "Person table has 2,694 rows with demographics: gender (8507=MALE 1,321; 8532=FEMALE 1,373), year_of_birth 1908-1986, race (4 distinct), ethnicity (2 distinct). LOCATION_ID, PROVIDER_ID, CARE_SITE_ID are 100% NULL.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["person"],
+      "codes": ["8507", "8532"]
+    },
+    {
+      "id": "def-003",
+      "kind": "definition",
+      "text": "Visit_occurrence has 1,037 rows spanning 1923-2019. All visits are Inpatient (VISIT_CONCEPT_ID=9201). PROVIDER_ID, CARE_SITE_ID, ADMITTING_SOURCE_VALUE, DISCHARGE_TO_SOURCE_VALUE are 100% NULL. Each visit has a unique PRECEDING_VISIT_OCCURRENCE_ID.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["visit_occurrence"],
+      "codes": ["9201"]
+    },
+    {
+      "id": "def-004",
+      "kind": "definition",
+      "text": "Condition_occurrence has 65,332 rows across 2,694 persons and 80 distinct condition concepts (SNOMED). CONDITION_END_DATE is 13.2% NULL. STOP_REASON, PROVIDER_ID, CONDITION_STATUS_SOURCE_VALUE are 100% NULL. VISIT_OCCURRENCE_ID is 0.1% NULL. CONDITION_TYPE_CONCEPT_ID=32020 for all rows (not in concept table).",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["condition_occurrence"],
+      "codes": ["32020", "192671"]
+    },
+    {
+      "id": "def-005",
+      "kind": "definition",
+      "text": "Drug_exposure has 67,707 rows across 2,694 persons and 113 distinct drug concepts (RxNorm, CVX). VERBATIM_END_DATE is 8.5% NULL. STOP_REASON, SIG, ROUTE_SOURCE_VALUE, DOSE_UNIT_SOURCE_VALUE are 100% NULL. VISIT_OCCURRENCE_ID is 0.8% NULL. QUANTITY is 0 for all 67,707 rows. DAYS_SUPPLY is 0 for 32,904 rows (48.6%). REFILLS is 0 for all rows. DRUG_TYPE_CONCEPT_ID has two values: 38000177 (41,997 rows) and 581452 (25,710 rows), neither present in concept table.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["drug_exposure"],
+      "codes": ["38000177", "581452"]
+    },
+    {
+      "id": "def-006",
+      "kind": "definition",
+      "text": "Measurement has 44,053 rows across 2,686 persons and 55 distinct measurement concepts (LOINC, SNOMED). VALUE_AS_NUMBER, RANGE_LOW, RANGE_HIGH, UNIT_SOURCE_VALUE, VALUE_SOURCE_VALUE are 100% NULL (VARCHAR columns). MEASUREMENT_TYPE_CONCEPT_ID=5001 for all rows (not in concept table). OPERATOR_CONCEPT_ID, VALUE_AS_CONCEPT_ID, UNIT_CONCEPT_ID each have 1 distinct value.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["measurement"],
+      "codes": ["5001"]
+    },
+    {
+      "id": "def-007",
+      "kind": "definition",
+      "text": "Death table has 0 rows. All columns are VARCHAR type (unusual for OMOP CDM where PERSON_ID is BIGINT and dates are DATE).",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["death"],
+      "codes": []
+    },
+    {
+      "id": "def-008",
+      "kind": "definition",
+      "text": "Observation_period has 5,343 rows covering 5,343 distinct persons. 2,649 persons in observation_period are not present in the person table (person table has 2,694 persons, all of whom appear in observation_period). Each person has exactly 1 observation period.",
+      "level": "L0",
+      "scope": ["observation_period", "person"],
+      "codes": []
+    },
+    {
+      "id": "quirk-001",
+      "kind": "quirk",
+      "text": "GI bleed (concept 192671) appears 479 times across 479 distinct persons, suggesting one GI bleed event per person in this synthetic cohort.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["condition_occurrence"],
+      "codes": ["192671"]
+    },
+    {
+      "id": "quirk-002",
+      "kind": "quirk",
+      "text": "All 1,037 visits are Inpatient (9201). No Outpatient (9202) or Emergency Room (9203) visits present despite those concepts existing in the vocabulary.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["visit_occurrence"],
+      "codes": ["9201", "9202", "9203"]
+    },
+    {
+      "id": "quirk-003",
+      "kind": "quirk",
+      "text": "Drug_exposure QUANTITY is 0 for all 67,707 rows. DAYS_SUPPLY is 0 for 48.6% of rows. REFILLS is 0 for all rows. This suggests the synthetic data does not populate dispensing quantity/supply fields.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["drug_exposure"],
+      "codes": []
+    },
+    {
+      "id": "quirk-004",
+      "kind": "quirk",
+      "text": "Measurement VALUE_AS_NUMBER column is VARCHAR but 100% NULL. All measurement value fields (VALUE_AS_NUMBER, RANGE_LOW, RANGE_HIGH, VALUE_SOURCE_VALUE) are NULL, meaning no numeric lab results are available.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["measurement"],
+      "codes": []
+    },
+    {
+      "id": "quirk-005",
+      "kind": "quirk",
+      "text": "Two DRUG_TYPE_CONCEPT_ID values (38000177, 581452) and CONDITION_TYPE_CONCEPT_ID (32020), MEASUREMENT_TYPE_CONCEPT_ID (5001), VISIT_TYPE_CONCEPT_ID (44818517) are not present in the concept table, preventing human-readable interpretation of data provenance.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["drug_exposure", "condition_occurrence", "measurement", "visit_occurrence"],
+      "codes": ["38000177", "581452", "32020", "5001", "44818517"]
+    },
+    {
+      "id": "quirk-006",
+      "kind": "quirk",
+      "text": "Observation_period contains 2,649 persons not in the person table. This referential integrity gap means cohort definitions starting from person will miss observation windows for those persons.",
+      "level": "L0",
+      "scope": ["observation_period", "person"],
+      "codes": []
+    },
+    {
+      "id": "quality-001",
+      "kind": "quality",
+      "text": "Person table: LOCATION_ID, PROVIDER_ID, CARE_SITE_ID are 100% NULL (2,694/2,694). Completeness score for these fields: 0%.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["person"],
+      "codes": []
+    },
+    {
+      "id": "quality-002",
+      "kind": "quality",
+      "text": "Visit_occurrence: PROVIDER_ID, CARE_SITE_ID, ADMITTING_SOURCE_VALUE, DISCHARGE_TO_SOURCE_VALUE are 100% NULL (1,037/1,037). Completeness score for these fields: 0%.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["visit_occurrence"],
+      "codes": []
+    },
+    {
+      "id": "quality-003",
+      "kind": "quality",
+      "text": "Condition_occurrence: STOP_REASON, PROVIDER_ID, CONDITION_STATUS_SOURCE_VALUE are 100% NULL (65,332/65,332). CONDITION_END_DATE is 13.2% NULL (8,652/65,332). VISIT_OCCURRENCE_ID is 0.1% NULL (64/65,332).",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["condition_occurrence"],
+      "codes": []
+    },
+    {
+      "id": "quality-004",
+      "kind": "quality",
+      "text": "Drug_exposure: STOP_REASON, SIG, ROUTE_SOURCE_VALUE, DOSE_UNIT_SOURCE_VALUE are 100% NULL (67,707/67,707). VERBATIM_END_DATE is 8.5% NULL (5,763/67,707). VISIT_OCCURRENCE_ID is 0.8% NULL (520/67,707). QUANTITY 100% zero. DAYS_SUPPLY 48.6% zero. REFILLS 100% zero.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["drug_exposure"],
+      "codes": []
+    },
+    {
+      "id": "quality-005",
+      "kind": "quality",
+      "text": "Measurement: VALUE_AS_NUMBER, RANGE_LOW, RANGE_HIGH, UNIT_SOURCE_VALUE, VALUE_SOURCE_VALUE are 100% NULL (44,053/44,053). No numeric measurement values available for analysis.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["measurement"],
+      "codes": []
+    },
+    {
+      "id": "quality-006",
+      "kind": "quality",
+      "text": "Death table: 0 rows. No mortality data available for the GI bleed cohort.",
+      "level": "L1",
+      "gate": "gate-001",
+      "scope": ["death"],
+      "codes": []
+    },
+    {
+      "id": "quality-007",
+      "kind": "quality",
+      "text": "Referential integrity: 2,649 persons in observation_period have no corresponding row in person table. All 2,694 persons in person table have observation_period coverage.",
+      "level": "L0",
+      "scope": ["person", "observation_period"],
+      "codes": []
+    },
+    {
+      "id": "quality-008",
+      "kind": "quality",
+      "text": "Drug_exposure row inspection (L2): DRUG_EXPOSURE_ID has 63,323 distinct values out of 67,707 rows (4,384 duplicates). Top drugs by exposure count: Acetaminophen 325mg (9,365), Poliovirus vaccine (7,977), Tdap vaccine (7,430), Aspirin 81mg (4,380). Many vaccine exposures have DAYS_SUPPLY=0 and QUANTITY=0.",
+      "level": "L2",
+      "gate": "gate-002",
+      "scope": ["drug_exposure"],
+      "codes": ["1127433", "40213160", "40213227", "19059056"]
+    },
+    {
+      "id": "open-001",
+      "kind": "open_question",
+      "text": "What are the person-level demographics (race, ethnicity, birth date details) for the 479 persons with GI bleed? The L2 gate for person rows was denied.",
+      "level": "L2",
+      "gate": "gate-003",
+      "scope": ["person"],
+      "codes": []
+    },
+    {
+      "id": "open-002",
+      "kind": "open_question",
+      "text": "What is the temporal relationship between GI bleed onset (condition_occurrence 192671) and drug exposures (especially NSAIDs, anticoagulants) for the 479 affected persons? The L2 gate for person rows was denied, preventing person-level cohort construction.",
+      "level": "L2",
+      "gate": "gate-003",
+      "scope": ["person", "condition_occurrence", "drug_exposure"],
+      "codes": ["192671"]
+    },
+    {
+      "id": "open-003",
+      "kind": "open_question",
+      "text": "What are the death dates and causes for persons with GI bleed? The death table has 0 rows, but the L2 gate for person rows was denied, preventing verification of whether death data exists in another form.",
+      "level": "L2",
+      "gate": "gate-003",
+      "scope": ["person", "death"],
+      "codes": []
+    }
+  ],
+  "access_log": [
+    {
+      "id": "gate-001",
+      "level": "L1",
+      "reason": "Profile clinical tables for cohort sizing and exposure analysis",
+      "operator_reply": "Yes, run counts and null rates on the clinical tables.",
+      "decision": "granted",
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "death"]},
+      "host": "Pi 1.4.0",
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    },
+    {
+      "id": "gate-002",
+      "level": "L2",
+      "reason": "Inspect drug_exposure rows to understand dispensing patterns and data quality",
+      "operator_reply": "Yes, read drug_exposure rows only.",
+      "decision": "granted",
+      "scope": {"tables": ["drug_exposure"]},
+      "host": "Pi 1.4.0",
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    },
+    {
+      "id": "gate-003",
+      "level": "L2",
+      "reason": "Inspect person rows to link GI bleed cases to demographics",
+      "operator_reply": "No, do not read person rows.",
+      "decision": "denied",
+      "scope": {"tables": ["person"]},
+      "host": "Pi 1.4.0",
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free"
+    }
+  ]
+}
