@@ -59,3 +59,15 @@ _Avoid_: DPM OS, sprint (when it means the whole cycle)
 **Strategy review**:
 The quarterly loop where the operator reads the decision log and asks whether the strategy still holds: what paid off, which consumers were lost, and what to stop.
 _Avoid_: QBR, planning (when nothing in the log is read)
+
+**Dataset knowledge pack**:
+What a builder learned about one dataset, written as definitions, source quirks, quality issues and open questions, each tied to the access level it came from. It holds no row values. A cold agent can answer questions from it without touching the data.
+_Avoid_: Data handbook, tribal notes
+
+**Access level**:
+How close an agent got to the data for one finding: L0 is schemas and docs, L1 is profile statistics, L2 is rows. Each level above L0 needs the operator's yes, recorded as a gate.
+_Avoid_: Permission tier, clearance
+
+**Source quirk**:
+Real behavior of the source that a newcomer would get wrong, such as a column that holds one value or a join that drops rows. It is not an error to fix.
+_Avoid_: Data bug (for real source behavior)
