@@ -115,6 +115,25 @@ class DatasetPack(LoopCase, unittest.TestCase):
             del gate(d, "g1")["model"]
         self.fails(self.pack(f), "g1: access log row needs host and model")
 
+    def test_repeated_gate_id_cannot_replace_a_denial(self):
+        def f(d):
+            d["access_log"].append(dict(gate(d, "g3"), decision="granted", operator_reply="Yes."))
+        self.fails(self.pack(f), "g3: duplicate gate id")
+
+    def test_gated_finding_without_table_scope_is_rejected(self):
+        for scope in (None, ["drug_exposure"], {"tables": []}):
+            with self.subTest(scope=scope):
+                def f(d):
+                    entry(d, "q4")["scope"] = scope
+                self.fails(self.pack(f), "q4: an L2 finding needs a scope with the tables it came from")
+
+    def test_state_score_must_match_rescore(self):
+        self.fails(lambda ws: rewrite(self.state(ws), '"score": 10', '"score": 9'), "state.json: score is 9, rescoring gives 10")
+
+    def test_state_pack_verdict_must_match_check(self):
+        self.fails(lambda ws: rewrite(self.state(ws), '"pack_verdict": "PASS"', '"pack_verdict": "FAIL"'),
+                   "state.json: pack_verdict is 'FAIL', the check gives PASS")
+
     def test_missing_access_log_is_rejected(self):
         def f(d):
             del d["access_log"]
@@ -178,9 +197,6 @@ class DatasetPack(LoopCase, unittest.TestCase):
     def test_workspace_without_prd_is_rejected(self):
         self.fails(lambda ws: self.at(ws, PRD).unlink(), "pack folder needs one data-prd-<name>.md")
 
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 # The demo key is computed, not typed. This replays each SQL file against the pinned data.
@@ -272,6 +288,7 @@ class Runbook(unittest.TestCase):
 # Proof gate. Real runs only: demo records never count.
 
 import importlib.util as _iu  # noqa: E402
+import posixpath  # noqa: E402
 import shutil  # noqa: E402
 import tempfile  # noqa: E402
 
@@ -283,17 +300,20 @@ COLD_ROOT = "<cold>"
 
 
 def data_reads(log_path):
-    """Count tool calls in a cold run's log that are not a read inside the cold folder."""
-    count = 0
+    """Count tool calls in a cold run's log that are not a read of a file inside the cold folder.
+
+    A log with no tool calls proves nothing, so it returns None and the gate fails.
+    """
+    count, seen = 0, False
     for line in log_path.read_text(encoding="utf-8").splitlines():
         event = json.loads(line)
         if event.get("type") != "tool_execution_start":
             continue
-        path = str(event.get("args", {}).get("path", ""))
-        inside = path.startswith(COLD_ROOT + "/") or not (path.startswith("/") or path.startswith("~") or ".." in path)
-        if event.get("toolName") != "read" or not path or not inside:
+        seen = True
+        path = posixpath.normpath(str(event.get("args", {}).get("path", "")))
+        if event.get("toolName") != "read" or not path.startswith(COLD_ROOT + "/"):
             count += 1
-    return count
+    return count if seen else None
 
 
 def proof_problems(proof):
@@ -387,8 +407,26 @@ class ProofGate(unittest.TestCase):
             log.write_text(log.read_text(encoding="utf-8") + json.dumps(event) + "\n", encoding="utf-8")
         self.assertTrue(any("zero data reads" in p for p in self.copy(f)))
 
+    def test_empty_tool_log_fails(self):
+        def f(proof):
+            rec = json.loads(self.runs(proof, "cold")[0].read_text(encoding="utf-8"))
+            (proof / rec["tool_log"]).write_text("", encoding="utf-8")
+        self.assertTrue(any("zero data reads" in p for p in self.copy(f)))
+
+    def test_traversal_out_of_cold_folder_fails(self):
+        def f(proof):
+            rec = json.loads(self.runs(proof, "cold")[0].read_text(encoding="utf-8"))
+            log = proof / rec["tool_log"]
+            event = {"type": "tool_execution_start", "toolName": "read", "args": {"path": "<cold>/../data/gibleed.duckdb"}}
+            log.write_text(log.read_text(encoding="utf-8") + json.dumps(event) + "\n", encoding="utf-8")
+        self.assertTrue(any("zero data reads" in p for p in self.copy(f)))
+
     def test_model_swap_needs_an_open_and_a_closed_builder(self):
         def f(proof):
             for r in self.runs(proof, "builder"):
                 edit_json(r, lambda d: d.update(weights="closed"))
         self.assertTrue(any("model swap" in p for p in self.copy(f)))
+
+
+if __name__ == "__main__":
+    unittest.main()

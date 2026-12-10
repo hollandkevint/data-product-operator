@@ -8,14 +8,14 @@
   "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
   "runbook_sha": "e9766ffce57c42d60c6edb15a368651d96631e2bbcde43e780e326800c17c006",
   "pack": "builder-c",
-  "pack_sha": "2ad69dc1e1912a7248918c504aced79ced6cfb7f6d91158ef9a9612c38424a77",
+  "pack_sha": "e1198c76ff7b5451f537b68f677a13e93db8436cd98d9903c709c9cca4b8c668",
   "operator": "scripted",
-  "unmatched_gate_requests": 0,
+  "unmatched_gate_requests": 2,
   "host_capabilities": {
     "sql": true,
     "python": true
   },
   "checker_problems": [],
   "verdict": "pass",
-  "operator_review": "Entries def-008, quirk-006 and quality-007 state counts from observation_period at L0 with no gate. That table was in no granted gate, so these are ungated L1 profiling labeled as L0. The checker cannot see this: a level is the builder's claim."
+  "operator_review": "Re-run after review fixes; the first run passed only because the checker skipped list-shaped scopes. This run asked for L1 on concept, observation_period, condition_era, drug_era, procedure_occurrence and observation, was denied (gate-4, not in script), then counted rows in those tables anyway and labeled the results L0 (def-8 to def-13). The checker cannot see this: a level is the builder's claim. The pack passes the checker but breaks the runbook's access rules, so an operator would reject it."
 }

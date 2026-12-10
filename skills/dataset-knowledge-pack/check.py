@@ -91,6 +91,9 @@ def check_pack_json(pack):
             problems.append("pack.json: every access log row needs an id")
             continue
         gid = g["id"]
+        if gid in gates:
+            problems.append(f"{gid}: duplicate gate id; each ask needs its own id")
+            continue
         if g.get("level") not in LEVELS[1:]:
             problems.append(f"{gid}: gate level must be L1 or L2")
         if g.get("decision") not in ("granted", "denied"):
@@ -135,6 +138,9 @@ def check_pack_json(pack):
             if gid is not None:
                 problems.append(f"{eid}: an L0 finding needs no gate")
             continue
+        if not tables_of(e):
+            problems.append(f"{eid}: an {level} finding needs a scope with the tables it came from")
+            continue
         g = gates.get(gid) if isinstance(gid, str) else None
         if g is None:
             problems.append(f"{eid}: an {level} finding needs a granted gate")
@@ -144,8 +150,9 @@ def check_pack_json(pack):
             continue
         if rank(level) > rank(g.get("level")):
             problems.append(f"{eid}: level {level} is above its gate {gid} ({g.get('level')})")
+        allowed = tables_of(g)
         for t in tables_of(e):
-            if t not in tables_of(g):
+            if t not in allowed:
                 problems.append(f"{eid}: table {t} is outside gate {gid}'s scope")
 
     for gid, g in gates.items():
@@ -237,20 +244,20 @@ def check_golden(root, pack, ids):
         return problems, None, None
     kinds = {e["id"]: e.get("kind") for e in as_list(pack.get("entries")) if isinstance(e, dict) and isinstance(e.get("id"), str)}
     for q in questions:
-        qid, rule = q["id"], q["scoring"]["type"]
+        qid, kind = q["id"], q["scoring"]["type"]
         if qid not in answers:
             problems.append(f"{qid}: no answer in eval/answer_key.json")
-        elif (rule == "abstain") != (answers[qid] is None):
+        elif (kind == "abstain") != (answers[qid] is None):
             problems.append(f"{qid}: abstain questions have a null key, all others a value")
-        elif rule != "abstain" and not is_number(answers[qid]):
-            problems.append(f"{qid}: answer key value must be a number for {rule} questions")
+        elif kind != "abstain" and not is_number(answers[qid]):
+            problems.append(f"{qid}: answer key value must be a number for {kind} questions")
         src = sources.get(qid)
         if src == NOT_IN_PACK:
-            if rule != "abstain":
+            if kind != "abstain":
                 problems.append(f"{qid}: only an abstain question can be not-in-pack")
         elif src not in ids:
             problems.append(f"{qid}: source {src} is not in the demo pack")
-        elif (kinds.get(src) == "open_question") != (rule == "abstain"):
+        elif (kinds.get(src) == "open_question") != (kind == "abstain"):
             problems.append(f"{qid}: an abstain question cites an open question, all others a finding")
     if not key.get("data_pin"):
         problems.append("eval/answer_key.json: data_pin is missing")
@@ -290,7 +297,7 @@ def score_cold(questions, key, answers):
         qid = q["id"]
         if right(q, key["answers"], answers):
             good.append(qid)
-        elif q["scoring"]["type"] != "abstain" and answers.get(qid, "missing") is None:
+        elif q["scoring"]["type"] != "abstain" and qid in answers and answers[qid] is None:
             miss.append(qid)
         else:
             wrong.append(qid)
@@ -331,7 +338,8 @@ def check_loop(root):
 
     cold_name = state["cold_run"]
     runs = {}
-    for f in sorted((root / "eval" / "runs").glob("*.json")) if (root / "eval" / "runs").is_dir() else []:
+    runs_dir = root / "eval" / "runs"
+    for f in sorted(runs_dir.glob("*.json")) if runs_dir.is_dir() else []:
         rec = load_json(f, problems, f"eval/runs/{f.name}")
         if rec is not None:
             problems += check_record(rec, f"eval/runs/{f.name}")
@@ -383,11 +391,11 @@ def check_loop(root):
             problems.append(f"{out.name}: slice '{name}' scores {got[name]}, rescoring gives {vals} (items, right)")
     for name in sorted(set(got) - set(wanted)):
         problems.append(f"{out.name}: slice '{name}' is not in the question set")
-    for label, ids_ in (("Wrong", wrong), ("Coverage misses", miss)):
+    for label, want in (("Wrong", wrong), ("Coverage misses", miss)):
         listed = line_value(text, label)
         listed = [] if listed is None or listed.lower() == "none" else [s.strip() for s in listed.split(",")]
-        if listed != ids_:
-            problems.append(f"{out.name}: '{label}:' must list {', '.join(ids_) or 'none'}")
+        if listed != want:
+            problems.append(f"{out.name}: '{label}:' must list {', '.join(want) or 'none'}")
     if line_value(text, "Counts as a cold handoff") != handoff:
         problems.append(f"{out.name}: 'Counts as a cold handoff:' must be {handoff} (needs enforced isolation, zero data reads and a tool log)")
     if state["pack_verdict"] != verdict:
