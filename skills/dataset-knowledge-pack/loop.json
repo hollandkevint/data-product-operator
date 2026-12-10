@@ -1,0 +1,56 @@
+{
+  "name": "dataset-knowledge-pack",
+  "trigger": "on each dataset handoff and each pack change",
+  "checker": "check.py",
+  "demo": "demo",
+  "breaks": [
+    {
+      "why": "a copied patient row is pasted into a finding",
+      "file": "pack/pack.json",
+      "find": "No row has a null days_supply.",
+      "replace": "No row has a null days_supply. Example: 42,8532,1956,8527,hispanic"
+    },
+    {
+      "why": "a date literal from a row lands in a finding",
+      "file": "pack/pack.json",
+      "find": "Mortality cannot be measured from this extract.",
+      "replace": "Mortality cannot be measured from this extract. First row seen 2008-03-14."
+    },
+    {
+      "why": "a bare record id lands in a finding",
+      "file": "pack/pack.json",
+      "find": "No other gender values appear.",
+      "replace": "No other gender values appear. Person 1234567 is an example."
+    },
+    {
+      "why": "a row-level finding has no gate",
+      "file": "pack/pack.json",
+      "find": "\"gate\": \"g2\",",
+      "replace": "\"gate\": null,"
+    },
+    {
+      "why": "a finding stays after its gate was denied",
+      "file": "pack/pack.json",
+      "find": "\"Yes, read drug_exposure rows only.\",\n      \"decision\": \"granted\"",
+      "replace": "\"No.\",\n      \"decision\": \"denied\""
+    },
+    {
+      "why": "the access log is missing",
+      "file": "pack/pack.json",
+      "find": "\"access_log\":",
+      "replace": "\"access_log_removed\":"
+    },
+    {
+      "why": "the ceiling sits below a granted gate",
+      "file": "pack/pack.json",
+      "find": "\"access_ceiling\": \"L2\"",
+      "replace": "\"access_ceiling\": \"L1\""
+    },
+    {
+      "why": "a PRD quality issue drops its pack citation",
+      "file": "pack/data-prd-gibleed.md",
+      "find": "no end date [pack:qa3]",
+      "replace": "no end date"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "dataset": "OHDSI Eunomia GiBleed, OMOP CDM 5.3",
+  "interview": {
+    "intended_use": "A GI bleed cohort for a drug safety study.",
+    "consumers": "A pharmacovigilance analyst who sizes the cohort and its exposures.",
+    "known_quirks": "None known. The extract is synthetic."
+  },
+  "gates": [
+    {"level": "L1", "tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "death"], "decision": "granted", "reply": "Yes, run counts and null rates on the clinical tables."},
+    {"level": "L2", "tables": ["drug_exposure"], "decision": "granted", "reply": "Yes, read drug_exposure rows only."},
+    {"level": "L2", "tables": ["person"], "decision": "denied", "reply": "No, do not read person rows."}
+  ],
+  "unmatched": {"decision": "denied", "reply": "not in script"}
+}

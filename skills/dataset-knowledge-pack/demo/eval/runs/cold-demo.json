@@ -1,0 +1,24 @@
+{
+  "role": "cold",
+  "demo": true,
+  "host": "Pi",
+  "model": "openrouter/qwen/qwen3-coder",
+  "weights": "open",
+  "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
+  "pack_sha": "demo",
+  "isolation": "enforced",
+  "data_reads": 0,
+  "tool_log": "demo",
+  "answers": {
+    "q01": 1,
+    "q02": 64,
+    "q03": 32904,
+    "q04": 0,
+    "q05": 192671,
+    "q06": 479,
+    "q07": 8532,
+    "q08": null,
+    "q09": null,
+    "q10": null
+  }
+}
