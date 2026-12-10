@@ -11,6 +11,8 @@ A dataset's hard-won knowledge lives in one person's head: which column is alway
 
 ## Maker
 
+The [runbook](runbook.md) holds the full interview, the ask rules and the path table for any host. In short:
+
 1. Pick an output folder outside this repository. Only the GiBleed demo lives inside it.
 2. Read L0 sources first: schemas, data dictionaries and docs. L0 needs no permission.
 3. Ask the operator before L1 (profile statistics: counts, null rates, distinct values). Name the tables and why. Ask before L2 (reading rows) and name the host and model that will see them. One level at a time. A no is final for this run.

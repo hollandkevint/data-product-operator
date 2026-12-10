@@ -216,3 +216,54 @@ class DemoKey(unittest.TestCase):
                     self.assertEqual(con.execute(f.read_text(encoding="utf-8")).fetchone()[0], key[f.stem])
         finally:
             con.close()
+
+
+SKILL_DIR = DEMO.parent
+
+
+class Runbook(unittest.TestCase):
+    """The runbook must work on any host, so it names capabilities and real files, not host tools."""
+
+    def text(self, name):
+        return (SKILL_DIR / name).read_text(encoding="utf-8")
+
+    def test_path_table_covers_each_step(self):
+        table = self.text("runbook.md").split("## Path table", 1)[1].split("##", 1)[0]
+        for step in ("Profiling", "Definitions", "Quality", "PRD"):
+            self.assertIn(f"| {step}", table)
+
+    def test_runbook_names_no_host_tool(self):
+        text = self.text("runbook.md")
+        for tool in ("AskUserQuestion", "Task tool", "Skill tool"):
+            self.assertNotIn(tool, text)
+        self.assertIn("ask in plain chat, end your turn and wait for the reply", text)
+
+    def test_runbook_holds_its_rules(self):
+        text = self.text("runbook.md")
+        for rule in ("Ask for a folder outside this repository", "The operator holds access",
+                     "not cleared to share", "check each section against the pack", "## Scripted operator",
+                     '"not in script"', "Do not end your turn"):
+            self.assertIn(rule, text)
+
+    def test_cold_agent_abstains(self):
+        text = self.text("cold-agent.md")
+        self.assertIn("Answer `null` when the pack does not state the answer", text)
+        self.assertIn("Read no other file", text)
+
+    def test_agents_md_points_to_runbook(self):
+        self.assertIn("(skills/dataset-knowledge-pack/runbook.md)", (REPO / "AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_skill_is_directly_invocable(self):
+        head = self.text("SKILL.md").split("---", 2)[1]
+        for field in ("name: dataset-knowledge-pack", "description:", "metadata:", "version:"):
+            self.assertIn(field, head)
+        self.assertNotIn("user-invocable: false", head)
+
+    def test_tracked_packs_are_public_demo_data_only(self):
+        import subprocess
+        tracked = subprocess.run(["git", "ls-files", "*pack.json"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split()
+        pin = f"{data.COMMIT}:{data.SHA256}"
+        for rel in tracked:
+            with self.subTest(pack=rel):
+                self.assertRegex(rel, r"^skills/dataset-knowledge-pack/(demo|proof)/")
+                self.assertEqual(json.loads((REPO / rel).read_text(encoding="utf-8"))["data_pin"], pin)
