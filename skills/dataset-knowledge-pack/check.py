@@ -78,7 +78,9 @@ def row_value_problems(e):
     for n in LONG_DIGITS.findall(screened_text):
         if n not in codes:
             out.append(f"{eid}: text holds {n}, a long number not listed in codes (row values)")
-    for chunk in re.split(r"(?<=[.:;])\s+|\n", screened_text):
+    # Keep semicolon-delimited fields together; splitting after the delimiter
+    # turns a spaced copied row into one-field chunks before the row check sees it.
+    for chunk in re.split(r"(?<=[.:])\s+|\n", screened_text):
         if looks_like_row(chunk.strip().rstrip(".")):
             out.append(f"{eid}: text looks like a copied row (row values)")
             break

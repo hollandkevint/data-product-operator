@@ -59,6 +59,11 @@ class DatasetPack(LoopCase, unittest.TestCase):
             entry(d, "q2")["text"] += " Example: 42;8532;1956;8527;hispanic"
         self.fails(self.pack(f), "q2: text looks like a copied row (row values)")
 
+    def test_spaced_semicolon_row_is_rejected(self):
+        def f(d):
+            entry(d, "q2")["text"] += " Example: 42; 8532; 1956; 8527; hispanic"
+        self.fails(self.pack(f), "q2: text looks like a copied row (row values)")
+
     def test_bare_id_is_rejected_unless_listed_in_codes(self):
         def bare(d):
             entry(d, "q1")["text"] += " Related code 192671."
@@ -72,6 +77,11 @@ class DatasetPack(LoopCase, unittest.TestCase):
     def test_prose_with_commas_is_not_a_row(self):
         def f(d):
             entry(d, "qa2")["text"] += " Use visits, conditions, drugs and measurements instead."
+        self.assertEqual(self.problems(self.pack(f)), "")
+
+    def test_prose_with_semicolons_is_not_a_row(self):
+        def f(d):
+            entry(d, "qa2")["text"] += " Use visits; conditions; drugs; and measurements instead."
         self.assertEqual(self.problems(self.pack(f)), "")
 
     # Gate trace
@@ -242,6 +252,12 @@ class DatasetPack(LoopCase, unittest.TestCase):
         def f(ws):
             p = self.at(ws, PRD)
             p.write_text(p.read_text(encoding="utf-8") + "\n- Known quality issues: Example: 42;8532;1956;8527;hispanic [pack:q1]\n", encoding="utf-8")
+        self.fails(f, "data-prd-gibleed.md: text looks like a copied row")
+
+    def test_prd_spaced_semicolon_row_is_rejected(self):
+        def f(ws):
+            p = self.at(ws, PRD)
+            p.write_text(p.read_text(encoding="utf-8") + "\n- Known quality issues: Example: 42; 8532; 1956; 8527; hispanic [pack:q1]\n", encoding="utf-8")
         self.fails(f, "data-prd-gibleed.md: text looks like a copied row")
 
     def test_quality_issue_line_without_citation_is_rejected(self):
