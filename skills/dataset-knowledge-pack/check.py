@@ -13,6 +13,8 @@ Two modes, picked from the folder:
   and checks the report and state file against the rescore.
 """
 import hashlib
+import json
+import posixpath
 import re
 import sys
 from pathlib import Path
@@ -25,10 +27,23 @@ LOOP = "dataset-knowledge-pack"
 LEVELS = ("L0", "L1", "L2")
 KINDS = ("definition", "quirk", "quality", "open_question")
 SCORING = {"exact", "tolerance", "abstain"}
-DATE_IN_TEXT = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+DATE_IN_TEXT = re.compile(
+    r"\b(?:"
+    r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}"
+    r"|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}"
+    r"|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
+    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
+    r"nov(?:ember)?|dec(?:ember)?)\s+\d{1,2},?\s+\d{2,4}"
+    r"|\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
+    r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|"
+    r"nov(?:ember)?|dec(?:ember)?)\s+\d{2,4}"
+    r")\b",
+    re.IGNORECASE,
+)
 LONG_DIGITS = re.compile(r"\b\d{6,}\b")
 CITE = re.compile(r"\[pack:([A-Za-z0-9_-]+)\]")
 NOT_IN_PACK = "not-in-pack"
+COLD_ROOT = "<cold>"
 
 
 def rank(level):
@@ -46,7 +61,7 @@ def tables_of(obj):
 
 def looks_like_row(line):
     """Four or more delimited fields, none with inner spaces, two or more holding a digit."""
-    for sep in (",", "|", "\t"):
+    for sep in (",", "|", ";", "\t"):
         fields = [f.strip() for f in line.split(sep)]
         if len(fields) >= 4 and all(f and " " not in f for f in fields) and sum(any(c.isdigit() for c in f) for f in fields) >= 2:
             return True
@@ -55,14 +70,15 @@ def looks_like_row(line):
 
 def row_value_problems(e):
     eid, text = e["id"], e["text"]
+    screened_text = CITE.sub("", text)
     out = []
-    if DATE_IN_TEXT.search(text):
+    if DATE_IN_TEXT.search(screened_text):
         out.append(f"{eid}: text holds a date literal (row values)")
     codes = {str(c) for c in as_list(e.get("codes"))}
-    for n in LONG_DIGITS.findall(text):
+    for n in LONG_DIGITS.findall(screened_text):
         if n not in codes:
             out.append(f"{eid}: text holds {n}, a long number not listed in codes (row values)")
-    for chunk in re.split(r"(?<=[.:;])\s+|\n", text):
+    for chunk in re.split(r"(?<=[.:;])\s+|\n", screened_text):
         if looks_like_row(chunk.strip().rstrip(".")):
             out.append(f"{eid}: text looks like a copied row (row values)")
             break
@@ -172,7 +188,22 @@ def check_prd(folder, ids):
     prd = prds[0]
     problems = []
     in_risks = False
+    codes = set()
+    pack_path = folder / "pack.json"
+    try:
+        pack = json.loads(pack_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        pack = {}
+    if isinstance(pack, dict):
+        codes = {
+            str(code)
+            for entry in as_list(pack.get("entries"))
+            if isinstance(entry, dict)
+            for code in as_list(entry.get("codes"))
+        }
     for line in prd.read_text(encoding="utf-8").splitlines():
+        screened = row_value_problems({"id": prd.name, "text": line, "codes": list(codes)})
+        problems += screened
         for cid in CITE.findall(line):
             if cid not in ids:
                 problems.append(f"{prd.name}: cites pack entry {cid}, which does not exist")
@@ -215,7 +246,7 @@ def right(question, key, answers):
 
 
 def check_golden(root, pack, ids):
-    """Golden set shape and the sources map. Returns (problems, questions, key, kinds by id)."""
+    """Golden set shape and the sources map. Returns (problems, questions, key)."""
     problems = []
     qs = load_json(root / "eval" / "questions.json", problems, "eval/questions.json")
     key = load_json(root / "eval" / "answer_key.json", problems, "eval/answer_key.json")
@@ -256,7 +287,7 @@ def check_golden(root, pack, ids):
             if kind != "abstain":
                 problems.append(f"{qid}: only an abstain question can be not-in-pack")
         elif src not in ids:
-            problems.append(f"{qid}: source {src} is not in the demo pack")
+            problems.append(f"{qid}: source {src} is not in the pack")
         elif (kinds.get(src) == "open_question") != (kind == "abstain"):
             problems.append(f"{qid}: an abstain question cites an open question, all others a finding")
     if not key.get("data_pin"):
@@ -266,7 +297,7 @@ def check_golden(root, pack, ids):
     return problems, questions, key
 
 
-BUILDER_FIELDS = ("host", "model", "weights", "data_pin", "runbook_sha", "pack_sha", "operator", "host_capabilities", "verdict")
+BUILDER_FIELDS = ("host", "model", "weights", "data_pin", "runbook_sha", "pack", "pack_sha", "operator", "host_capabilities", "verdict")
 COLD_FIELDS = ("host", "model", "weights", "data_pin", "pack_sha", "isolation", "data_reads", "tool_log", "answers")
 
 
@@ -304,8 +335,91 @@ def score_cold(questions, key, answers):
     return good, wrong, miss
 
 
-def counts_as_handoff(record):
-    return record.get("isolation") == "enforced" and record.get("data_reads") == 0 and bool(record.get("tool_log"))
+def _workspace_file(root, raw_path):
+    """Resolve a relative file only when it remains inside the loop workspace."""
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        return None
+    try:
+        candidate = Path(raw_path)
+    except (TypeError, ValueError):
+        return None
+    if candidate.is_absolute():
+        return None
+    workspace = Path(root).resolve()
+    try:
+        resolved = (workspace / candidate).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    try:
+        resolved.relative_to(workspace)
+    except ValueError:
+        return None
+    return resolved
+
+
+def _inside_cold_workspace(raw_path):
+    """Return whether a logged read path stays below the <cold> root."""
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        return False
+    normalized = posixpath.normpath(raw_path)
+    parts = normalized.split("/")
+    if len(parts) < 2 or parts[0] != COLD_ROOT:
+        return False
+    depth = 0
+    for part in parts[1:]:
+        if part in ("", "."):
+            continue
+        if part == "..":
+            depth -= 1
+            if depth < 0:
+                return False
+        else:
+            depth += 1
+    return depth > 0
+
+
+def read_tool_log(root, record, label):
+    """Return (unsafe read count, problems) for a cold run's JSONL tool log."""
+    path = _workspace_file(root, record.get("tool_log")) if isinstance(record, dict) else None
+    if path is None:
+        return None, [f"{label}: tool log must be a relative readable file inside the workspace"]
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError, ValueError) as exc:
+        return None, [f"{label}: tool log is not readable ({exc})"]
+    if not text.strip():
+        return None, [f"{label}: tool log is empty"]
+
+    problems, unsafe, events = [], 0, 0
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip():
+            problems.append(f"{label}: tool log line {number} is empty")
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError as exc:
+            problems.append(f"{label}: tool log line {number} is not valid JSON ({exc})")
+            continue
+        if not isinstance(event, dict) or event.get("type") != "tool_execution_start":
+            problems.append(f"{label}: tool log line {number} is not a tool_execution_start event")
+            continue
+        events += 1
+        args = event.get("args")
+        logged_path = args.get("path") if isinstance(args, dict) else None
+        if event.get("toolName") != "read" or not _inside_cold_workspace(logged_path):
+            unsafe += 1
+            problems.append(f"{label}: tool log line {number} is not a read inside the cold workspace")
+    if not events:
+        problems.append(f"{label}: tool log has no tool_execution_start events")
+    return unsafe, problems
+
+
+def counts_as_handoff(record, valid_tool_log=False):
+    return (
+        record.get("isolation") == "enforced"
+        and record.get("data_reads") == 0
+        and valid_tool_log
+    )
 
 
 def check_loop(root):
@@ -339,11 +453,18 @@ def check_loop(root):
     cold_name = state["cold_run"]
     runs = {}
     runs_dir = root / "eval" / "runs"
+    log_valid = {}
+    log_reads = {}
     for f in sorted(runs_dir.glob("*.json")) if runs_dir.is_dir() else []:
         rec = load_json(f, problems, f"eval/runs/{f.name}")
         if rec is not None:
             problems += check_record(rec, f"eval/runs/{f.name}")
             runs[f.name] = rec
+            if rec.get("role") == "cold":
+                reads, log_problems = read_tool_log(root, rec, f"eval/runs/{f.name}")
+                problems += log_problems
+                log_reads[f.name] = reads
+                log_valid[f.name] = not log_problems and reads is not None
     cold = runs.get(cold_name)
     if not isinstance(cold, dict) or cold.get("role") != "cold" or not isinstance(cold.get("answers"), dict):
         return problems + [f"state.json: cold_run {cold_name} is not a cold run record in eval/runs/"]
@@ -355,8 +476,14 @@ def check_loop(root):
     if problems and any("data_pin differs" in p or "unknown question" in p for p in problems):
         return problems
 
+    actual_reads = log_reads.get(cold_name)
+    if actual_reads is not None and cold.get("data_reads") != actual_reads:
+        problems.append(
+            f"eval/runs/{cold_name}: data_reads is {cold.get('data_reads')}, "
+            f"the tool log shows {actual_reads}"
+        )
     good, wrong, miss = score_cold(questions, key, cold["answers"])
-    handoff = "yes" if counts_as_handoff(cold) else "no"
+    handoff = "yes" if counts_as_handoff(cold, log_valid.get(cold_name, False)) else "no"
 
     out = root / "loops" / LOOP / f"{state['last_run']}.md"
     if not out.exists():
@@ -397,7 +524,10 @@ def check_loop(root):
         if listed != want:
             problems.append(f"{out.name}: '{label}:' must list {', '.join(want) or 'none'}")
     if line_value(text, "Counts as a cold handoff") != handoff:
-        problems.append(f"{out.name}: 'Counts as a cold handoff:' must be {handoff} (needs enforced isolation, zero data reads and a tool log)")
+        problems.append(
+            f"{out.name}: 'Counts as a cold handoff:' must be {handoff} "
+            "(needs enforced isolation, zero data reads and a valid workspace tool log)"
+        )
     if state["pack_verdict"] != verdict:
         problems.append(f"state.json: pack_verdict is '{state['pack_verdict']}', the check gives {verdict}")
     if state["score"] != len(good):

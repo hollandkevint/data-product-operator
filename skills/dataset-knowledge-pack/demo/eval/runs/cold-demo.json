@@ -8,7 +8,8 @@
   "pack_sha": "demo",
   "isolation": "enforced",
   "data_reads": 0,
-  "tool_log": "demo",
+  "tool_log": "eval/logs/cold-demo.jsonl",
+  "tool_log_note": "Synthetic fixture for checker coverage; demo evidence only, not a real portability proof.",
   "answers": {
     "q01": 1,
     "q02": 64,

@@ -31,12 +31,12 @@ Pack mode runs on any folder with `pack.json` and one `data-prd-<name>.md`. It r
 - An L1 or L2 finding with no granted gate, a finding above its gate's level, a table outside its gate's scope, or a finding under a denied gate.
 - A denied gate with no open question citing it, or an `access_ceiling` that is not the highest granted level.
 - An access log row with no host, model or operator reply.
-- Text with an ISO date, a number of 6 or more digits not in `codes`, or a line that looks like a copied row.
+- Pack or PRD text with a date literal, a number of 6 or more digits not in `codes`, or a line that looks like a copied row.
 - A PRD citation to a missing entry, or a Known quality issues or risk line with no citation.
 
 Loop mode runs on a workspace with `pack/`, `eval/` and `loops/dataset-knowledge-pack/`. It runs pack mode on `pack/`, then rescores the cold run against the golden key and rejects a report or state file that disagrees.
 
-Golden scoring: an answer is wrong when it misses the key, or when the agent answers an open or trap question. An abstain on an answerable question is a coverage miss, reported apart. A cold run counts as a handoff only with enforced isolation, zero data reads and a saved tool log.
+Golden scoring: an answer is wrong when it misses the key, or when the agent answers an open or trap question. An abstain on an answerable question is a coverage miss, reported apart. A cold run counts as a handoff only with enforced isolation, zero data reads and a readable workspace-contained JSONL tool log whose events show reads inside the cold workspace. Missing, malformed or out-of-scope logs do not count.
 
 When the checker rejects, fix the pack and run it again. Do not hand over a rejected pack.
 
@@ -50,7 +50,7 @@ On each dataset handoff to a new team, agent or model, and on each change to the
 
 ## Demo data
 
-`demo/` is built on OHDSI Eunomia GiBleed, a public synthetic OMOP dataset pinned by commit and hash in `team-loop/grader/data.py`. It holds a pack with two granted gates and one denied gate, a PRD, ten golden questions (4 quirk, 3 definition, 1 open, 2 trap) with SQL that computes each key in `eval/key/`, and one builder and one cold run record marked `demo`. Run `python3 skills/dataset-knowledge-pack/check.py skills/dataset-knowledge-pack/demo`. It passes. The repo check also breaks eight things in a copy and confirms the checker rejects each one. See `loop.json`.
+`demo/` is built on OHDSI Eunomia GiBleed, a public synthetic OMOP dataset pinned by commit and hash in `team-loop/grader/data.py`. It holds a pack with two granted gates and one denied gate, a PRD, ten golden questions (4 quirk, 3 definition, 1 open, 2 trap) with SQL that computes each key in `eval/key/`, and one builder and one cold run record marked `demo`. The cold record points to a committed synthetic JSONL read-log fixture under `eval/logs/`; it exercises the checker contract and is not a real portability proof or a private dataset claim. Run `python3 skills/dataset-knowledge-pack/check.py skills/dataset-knowledge-pack/demo`. It passes. The repo check also breaks eight things in a copy and confirms the checker rejects each one. See `loop.json`.
 
 ## Proof
 
@@ -58,4 +58,4 @@ On each dataset handoff to a new team, agent or model, and on each change to the
 
 ## Limits
 
-The checker proves the pack is consistent with its access log. It cannot prove the operator said yes. It also cannot prove a finding's level: a builder that counts rows in an ungranted table and labels the result L0 passes. The open-weight proof run did exactly that, even for tables the operator had just denied, so the operator reads each L0 entry for numbers that only profiling could produce. A pass on the row-value rules does not authorize sharing: the operator reviews a private pack before it leaves the workspace. Keep private packs, PRDs and run records out of this public repository. Demo run records are examples and never count as proof.
+The checker proves the pack is consistent with its access log. It cannot prove the operator said yes. It also cannot prove a finding's level: a builder that counts rows in an ungranted table and labels the result L0 passes. The open-weight proof run did exactly that, even for tables the operator had just denied, so the operator reads each L0 entry for numbers that only profiling could produce. The row and date guard is screening, not a complete detector of copied values; the operator reviews the pack and PRD for values it may miss before sharing. A pass on those rules does not authorize sharing. Keep private packs, PRDs and run records out of this public repository. Demo run records are examples and never count as proof.

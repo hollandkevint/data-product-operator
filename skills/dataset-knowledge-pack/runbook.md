@@ -34,7 +34,7 @@ Read the healthcare file only when the dataset holds health data. Do not import 
 7. **Write the pack.** Write `pack.json` in the format from [the skill](SKILL.md). Write findings as statements: counts, rules and consequences. Never paste a row, a date from a row or a record id. A long code the text needs, like a concept id, goes in `codes`.
 8. **Draft the PRD.** Draft `data-prd-<name>.md` with the PRD file from the path table. Cite each Known quality issues line and each risk line as `[pack:<id>]`. Then check each section against the pack: every claim about how the data behaves cites the entry it came from, and nothing contradicts an entry.
 9. **Check.** Run `python3 <repo>/skills/dataset-knowledge-pack/check.py <output-folder>`. Fix every problem it prints and run it again until it prints nothing.
-10. **Hand over.** Give the operator the two file paths. Say that the checker passed and what it cannot prove.
+10. **Hand over.** Give the operator the two file paths. Say that the checker passed and what it cannot prove. The row and date checks are screening heuristics, so the operator still reviews the pack and PRD for copied values.
 
 ## When the host cannot do a step
 
@@ -60,3 +60,5 @@ Print-mode hosts end the process when the turn ends, so a scripted run must not 
 ## Cold agent
 
 A cold agent answers questions from the pack alone. Its instructions live in [cold-agent.md](cold-agent.md). Copy that file next to the pack when you hand the pack to a cold agent.
+
+For a cold-run record, keep the JSONL tool log inside the loop workspace. Each evidence line must be a `tool_execution_start` event for a `read` of a path below the cold workspace placeholder `<cold>`. The checker rejects missing, unreadable, malformed or out-of-scope logs, and a valid log is required before the run can count as a cold handoff.

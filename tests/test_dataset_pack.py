@@ -49,6 +49,16 @@ class DatasetPack(LoopCase, unittest.TestCase):
             entry(d, "q3")["text"] += " First seen 2008-03-14."
         self.fails(self.pack(f), "q3: text holds a date literal")
 
+    def test_non_iso_date_literal_is_rejected(self):
+        def f(d):
+            entry(d, "q3")["text"] += " First seen 03/14/2008 and 14 Mar 08."
+        self.fails(self.pack(f), "q3: text holds a date literal")
+
+    def test_semicolon_row_is_rejected(self):
+        def f(d):
+            entry(d, "q2")["text"] += " Example: 42;8532;1956;8527;hispanic"
+        self.fails(self.pack(f), "q2: text looks like a copied row (row values)")
+
     def test_bare_id_is_rejected_unless_listed_in_codes(self):
         def bare(d):
             entry(d, "q1")["text"] += " Related code 192671."
@@ -84,6 +94,13 @@ class DatasetPack(LoopCase, unittest.TestCase):
             d["entries"].append({"id": "o2", "kind": "open_question", "text": "Open.",
                                  "level": "L2", "gate": "g2", "scope": {"tables": ["drug_exposure"]}})
         self.fails(self.pack(f), "q4: its gate g2 was denied")
+
+    def test_l1_finding_under_a_denied_gate_is_rejected(self):
+        def f(d):
+            gate(d, "g1")["decision"] = "denied"
+            d["entries"].append({"id": "o2", "kind": "open_question", "text": "Open.",
+                                 "level": "L1", "gate": "g1", "scope": {"tables": ["person"]}})
+        self.fails(self.pack(f), "d3: its gate g1 was denied")
 
     def test_row_finding_with_no_gate_is_rejected(self):
         def f(d):
@@ -134,6 +151,33 @@ class DatasetPack(LoopCase, unittest.TestCase):
         self.fails(lambda ws: rewrite(self.state(ws), '"pack_verdict": "PASS"', '"pack_verdict": "FAIL"'),
                    "state.json: pack_verdict is 'FAIL', the check gives PASS")
 
+    def test_missing_report_is_rejected(self):
+        self.fails(lambda ws: self.out(ws).unlink(), "report 2026-11-21.md is missing")
+
+    def test_missing_cold_tool_log_is_rejected(self):
+        self.fails(lambda ws: edit_json(self.at(ws, COLD), lambda d: d.update(tool_log="eval/logs/missing.jsonl")),
+                   "tool log is not readable")
+
+    def test_invalid_cold_tool_log_is_rejected(self):
+        def f(ws):
+            self.at(ws, ("eval", "logs", "cold-demo.jsonl")).write_text("{not-json}\n", encoding="utf-8")
+        self.fails(f, "tool log line 1 is not valid JSON")
+
+    def test_cold_tool_log_outside_workspace_is_rejected(self):
+        self.fails(lambda ws: edit_json(self.at(ws, COLD), lambda d: d.update(tool_log="../cold-demo.jsonl")),
+                   "tool log must be a relative readable file inside the workspace")
+
+    def test_cold_tool_log_reads_must_match_record(self):
+        self.fails(lambda ws: edit_json(self.at(ws, COLD), lambda d: d.update(data_reads=1)),
+                   "the tool log shows 0")
+
+    def test_cold_tool_log_must_stay_inside_cold_workspace(self):
+        def f(ws):
+            log = self.at(ws, ("eval", "logs", "cold-demo.jsonl"))
+            event = {"type": "tool_execution_start", "toolName": "read", "args": {"path": "<cold>/../data.db"}}
+            log.write_text(log.read_text(encoding="utf-8") + json.dumps(event) + "\n", encoding="utf-8")
+        self.fails(f, "not a read inside the cold workspace")
+
     def test_missing_access_log_is_rejected(self):
         def f(d):
             del d["access_log"]
@@ -162,7 +206,7 @@ class DatasetPack(LoopCase, unittest.TestCase):
                    "cold run was scored against different data than the key")
 
     def test_key_source_missing_from_pack_is_rejected(self):
-        self.fails(lambda ws: rewrite(self.at(ws, KEY), '"q05": "d1"', '"q05": "d9"'), "q05: source d9 is not in the demo pack")
+        self.fails(lambda ws: rewrite(self.at(ws, KEY), '"q05": "d1"', '"q05": "d9"'), "q05: source d9 is not in the pack")
 
     def test_text_golden_answer_is_rejected(self):
         self.fails(lambda ws: rewrite(self.at(ws, KEY), '"q07": 8532', '"q07": "female"'), "q07: answer key value must be a number")
@@ -187,6 +231,18 @@ class DatasetPack(LoopCase, unittest.TestCase):
 
     def test_citation_to_missing_entry_is_rejected(self):
         self.fails(lambda ws: rewrite(self.at(ws, PRD), "[pack:q2]", "[pack:q99]"), "cites pack entry q99, which does not exist")
+
+    def test_prd_date_literal_is_rejected(self):
+        def f(ws):
+            p = self.at(ws, PRD)
+            p.write_text(p.read_text(encoding="utf-8") + "\n- Known quality issues: First seen 03/14/2008. [pack:q1]\n", encoding="utf-8")
+        self.fails(f, "data-prd-gibleed.md: text holds a date literal")
+
+    def test_prd_semicolon_row_is_rejected(self):
+        def f(ws):
+            p = self.at(ws, PRD)
+            p.write_text(p.read_text(encoding="utf-8") + "\n- Known quality issues: Example: 42;8532;1956;8527;hispanic [pack:q1]\n", encoding="utf-8")
+        self.fails(f, "data-prd-gibleed.md: text looks like a copied row")
 
     def test_quality_issue_line_without_citation_is_rejected(self):
         self.fails(lambda ws: rewrite(self.at(ws, PRD), " [pack:qa3]", ""), "a Known quality issues line needs a [pack:<id>] citation")
@@ -413,6 +469,13 @@ class ProofGate(unittest.TestCase):
             (proof / rec["tool_log"]).write_text("", encoding="utf-8")
         self.assertTrue(any("zero data reads" in p for p in self.copy(f)))
 
+    def test_missing_tool_log_fails(self):
+        def f(proof):
+            rec = json.loads(self.runs(proof, "cold")[0].read_text(encoding="utf-8"))
+            rec["tool_log"] = "logs/missing.jsonl"
+            (proof / "runs" / "cold-a.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
+        self.assertTrue(any("zero data reads" in p for p in self.copy(f)))
+
     def test_traversal_out_of_cold_folder_fails(self):
         def f(proof):
             rec = json.loads(self.runs(proof, "cold")[0].read_text(encoding="utf-8"))
@@ -426,6 +489,47 @@ class ProofGate(unittest.TestCase):
             for r in self.runs(proof, "builder"):
                 edit_json(r, lambda d: d.update(weights="closed"))
         self.assertTrue(any("model swap" in p for p in self.copy(f)))
+
+
+class CheckerBranches(unittest.TestCase):
+    def test_tolerance_scoring_has_inside_and_outside_branches(self):
+        question = {"id": "q", "scoring": {"type": "tolerance", "abs": 0.5}}
+        self.assertTrue(pack_check.right(question, {"q": 10}, {"q": 10.5}))
+        self.assertFalse(pack_check.right(question, {"q": 10}, {"q": 10.6}))
+
+    def test_check_record_rejects_invalid_cold_fields(self):
+        record = {
+            "role": "cold",
+            "host": "Pi",
+            "model": "model",
+            "weights": "unknown",
+            "data_pin": "pin",
+            "pack_sha": "sha",
+            "isolation": "unknown",
+            "data_reads": "zero",
+            "tool_log": "logs/cold.jsonl",
+            "answers": [],
+        }
+        problems = pack_check.check_record(record, "cold.json")
+        self.assertTrue(any("weights must be closed or open" in p for p in problems))
+        self.assertTrue(any("isolation must be enforced or by-instruction" in p for p in problems))
+        self.assertTrue(any("data_reads must be a number" in p for p in problems))
+        self.assertTrue(any("answers must be an object" in p for p in problems))
+
+    def test_check_record_requires_a_builder_pack(self):
+        record = {
+            "role": "builder",
+            "host": "Pi",
+            "model": "model",
+            "weights": "open",
+            "data_pin": "pin",
+            "runbook_sha": "runbook",
+            "pack_sha": "sha",
+            "operator": "scripted",
+            "host_capabilities": {},
+            "verdict": "pass",
+        }
+        self.assertTrue(any("field 'pack' is missing" in p for p in pack_check.check_record(record, "builder.json")))
 
 
 if __name__ == "__main__":
