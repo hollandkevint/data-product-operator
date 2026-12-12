@@ -54,6 +54,8 @@ Each step builds on the prior. Commands write output files that downstream steps
 
 Use [Analyst](skills/analyst/SKILL.md) for an explicit evidence graph across skills. Route from the unresolved decision; record definition/source versions, proposed versus executed checks, findings, owner decisions and follow-up observations. [Healthcare applications](docs/healthcare-applications.md) provide domain routes. Keep project evidence outside the public repository. Test graph changes with `python3 skills/analyst/scripts/check_graph.py --self-test`.
 
+To productize a dataset on any host, follow the [dataset knowledge pack runbook](skills/dataset-knowledge-pack/runbook.md); [AGENTS.md](AGENTS.md) points non-Claude hosts to it.
+
 Hosts may select several skills or require explicit invocation. They cross-reference instead of duplicating. `ethical-risk-assessment` points to `data-quality-assessment` for scoring details rather than repeating the 5-dimension model.
 
 Skill map: [README, Jobs and skills](README.md#jobs-and-skills) lists every skill by job. Each skill's `description` says what it covers. Loops follow [docs/loop-pattern.md](docs/loop-pattern.md); their checkers share `lib/loop_helpers.py`.

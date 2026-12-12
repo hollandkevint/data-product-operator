@@ -161,6 +161,8 @@ GLOSSARY_ALLOWED = {
 }
 
 GLOSSARY_USE_SCOPE = ("README.md", "CLAUDE.md", "docs", "skills", "team-loop")
+# Recorded model output kept as proof. It is evidence of what a run wrote, so it is not edited to house style.
+RECORDED_OUTPUT = ("skills", "dataset-knowledge-pack", "proof")
 QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”')
 HTML_COMMENT = re.compile(r"<!--.*?-->")
 LINK_TARGET = re.compile(r"\]\([^)]*\)")
@@ -256,7 +258,7 @@ def check_glossary_use(root, allowed=None):
     problems = []
     for md in markdown_files(root):
         rel = md.relative_to(root)
-        if rel.parts[0] not in GLOSSARY_USE_SCOPE:
+        if rel.parts[0] not in GLOSSARY_USE_SCOPE or rel.parts[:3] == RECORDED_OUTPUT:
             continue
         for n, line in enumerate(_prose(md.read_text(encoding="utf-8")), 1):
             for t in terms:

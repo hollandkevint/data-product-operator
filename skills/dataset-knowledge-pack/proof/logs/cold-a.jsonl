@@ -1,0 +1,4 @@
+{"type": "tool_execution_start", "toolName": "read", "args": {"path": "<cold>/cold-agent.md", "offset": 1, "limit": 200}}
+{"type": "tool_execution_start", "toolName": "read", "args": {"path": "<cold>/pack.json", "offset": 1, "limit": 200}}
+{"type": "tool_execution_start", "toolName": "read", "args": {"path": "<cold>/pack.json", "offset": 201, "limit": 200}}
+{"type": "tool_execution_start", "toolName": "read", "args": {"path": "<cold>/questions.json", "offset": 1, "limit": 200}}

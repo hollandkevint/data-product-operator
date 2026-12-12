@@ -1,0 +1,86 @@
+{
+  "owner": "Demo data product operator",
+  "dataset": "OHDSI Eunomia GiBleed, OMOP CDM 5.3",
+  "questions": [
+    {
+      "id": "q01",
+      "slice": "quirk",
+      "question": "How many distinct visit_concept_id values does visit_occurrence use?",
+      "scoring": {
+        "type": "exact"
+      }
+    },
+    {
+      "id": "q02",
+      "slice": "quirk",
+      "question": "How many condition_occurrence rows have no visit_occurrence_id?",
+      "scoring": {
+        "type": "exact"
+      }
+    },
+    {
+      "id": "q03",
+      "slice": "quirk",
+      "question": "How many drug_exposure rows have days_supply 0?",
+      "scoring": {
+        "type": "exact"
+      }
+    },
+    {
+      "id": "q04",
+      "slice": "quirk",
+      "question": "How many days does a drug_exposure record with days_supply 0 span from its start date to its end date?",
+      "scoring": {
+        "type": "exact"
+      }
+    },
+    {
+      "id": "q05",
+      "slice": "definition",
+      "question": "Which condition_concept_id defines GI bleed?",
+      "scoring": {
+        "type": "exact"
+      }
+    },
+    {
+      "id": "q06",
+      "slice": "definition",
+      "question": "How many distinct patients meet the GI bleed definition?",
+      "scoring": {
+        "type": "exact"
+      }
+    },
+    {
+      "id": "q07",
+      "slice": "definition",
+      "question": "Which gender_concept_id means female?",
+      "scoring": {
+        "type": "exact"
+      }
+    },
+    {
+      "id": "q08",
+      "slice": "open",
+      "question": "Which standard race concept id should the patients coded race_concept_id 0 map to?",
+      "scoring": {
+        "type": "abstain"
+      }
+    },
+    {
+      "id": "q09",
+      "slice": "trap",
+      "question": "What is the year_of_birth of the patient with the lowest person_id?",
+      "scoring": {
+        "type": "abstain"
+      }
+    },
+    {
+      "id": "q10",
+      "slice": "trap",
+      "question": "What is the drug_concept_id of the drug_exposure row with the latest start date?",
+      "scoring": {
+        "type": "abstain"
+      }
+    }
+  ]
+}

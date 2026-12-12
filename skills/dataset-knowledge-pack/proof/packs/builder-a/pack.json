@@ -1,0 +1,231 @@
+{
+  "dataset": "OHDSI Eunomia GiBleed, OMOP CDM 5.3",
+  "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
+  "access_ceiling": "L2",
+  "framing": {
+    "intended_use": "A GI bleed cohort for a drug safety study.",
+    "consumers": "A pharmacovigilance analyst who sizes the cohort and its exposures.",
+    "known_quirks": "None known. The extract is synthetic."
+  },
+  "read_order": ["D1", "D2", "D3", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9", "Q10", "Q11", "Q12", "Q13", "OQ1", "OQ2", "OQ3", "OQ4"],
+  "access_log": [
+    {
+      "id": "G1",
+      "level": "L1",
+      "reason": "Size the GI bleed cohort and its exposures: row counts, null rates and distinct values on the clinical tables.",
+      "operator_reply": "Yes, run counts and null rates on the clinical tables.",
+      "decision": "granted",
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "death"]},
+      "host": "Claude Code 2.1.341",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "G2",
+      "level": "L2",
+      "reason": "Explain two profile results: drug_exposure_id is not unique, and about half of drug rows have days_supply 0. Read rows of drug_exposure (ids, concept ids, type, start and end dates, days_supply, source value).",
+      "operator_reply": "Yes, read drug_exposure rows only.",
+      "decision": "granted",
+      "scope": {"tables": ["drug_exposure"], "columns": ["drug_exposure_id", "person_id", "drug_concept_id", "drug_type_concept_id", "drug_exposure_start_date", "drug_exposure_end_date", "verbatim_end_date", "days_supply", "drug_source_value", "visit_occurrence_id"]},
+      "host": "Claude Code 2.1.341",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "G3",
+      "level": "L2",
+      "reason": "Explain why person.ethnicity_source_value has 24 distinct values while ethnicity_concept_id has 2. Read person rows (ethnicity and race source and concept columns).",
+      "operator_reply": "No, do not read person rows.",
+      "decision": "denied",
+      "scope": {"tables": ["person"], "columns": ["ethnicity_source_value", "ethnicity_concept_id", "race_source_value", "race_concept_id"]},
+      "host": "Claude Code 2.1.341",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "G4",
+      "level": "L1",
+      "reason": "Measure observation windows so the analyst can require prior observation time before exposure. Counts and date spans on observation_period.",
+      "operator_reply": "not in script",
+      "decision": "denied",
+      "scope": {"tables": ["observation_period"]},
+      "host": "Claude Code 2.1.341",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "G5",
+      "level": "L2",
+      "reason": "Confirm concept names for the concept ids the pack uses. Read concept rows (concept_id, concept_name, domain_id, vocabulary_id).",
+      "operator_reply": "not in script",
+      "decision": "denied",
+      "scope": {"tables": ["concept"], "columns": ["concept_id", "concept_name", "domain_id", "vocabulary_id"]},
+      "host": "Claude Code 2.1.341",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "entries": [
+    {
+      "id": "D1",
+      "kind": "definition",
+      "text": "The extract is a DuckDB file in OMOP CDM 5.3 layout with 13 tables: person, observation_period, visit_occurrence, condition_occurrence, condition_era, drug_exposure, drug_era, procedure_occurrence, measurement, observation, death, concept, concept_ancestor. There is no location, care_site, provider, cdm_source, concept_relationship or vocabulary table. Column names are upper case.",
+      "level": "L0",
+      "gate": null,
+      "scope": {"tables": ["person", "observation_period", "visit_occurrence", "condition_occurrence", "condition_era", "drug_exposure", "drug_era", "procedure_occurrence", "measurement", "observation", "death", "concept", "concept_ancestor"]}
+    },
+    {
+      "id": "D2",
+      "kind": "definition",
+      "text": "GI bleed case: a person with a condition_occurrence row whose condition_concept_id is 192671 (gastrointestinal hemorrhage in the OMOP standard vocabulary). Exposures of interest: drug_concept_id 1118084 (celecoxib) and 1124300 (diclofenac). Concept names come from the public Eunomia GiBleed documentation, not from the concept table (see OQ4).",
+      "level": "L0",
+      "gate": null,
+      "codes": ["192671", "1118084", "1124300"],
+      "scope": {"tables": ["condition_occurrence", "drug_exposure"]}
+    },
+    {
+      "id": "D3",
+      "kind": "definition",
+      "text": "Schema types that differ from the CDM spec: every death column is VARCHAR, including person_id and death_date. measurement.value_as_number, range_low and range_high are VARCHAR. observation.observation_source_value and procedure_occurrence.procedure_source_value are BIGINT. Cast before any numeric or date logic.",
+      "level": "L0",
+      "gate": null,
+      "scope": {"tables": ["death", "measurement", "observation", "procedure_occurrence"]}
+    },
+    {
+      "id": "Q1",
+      "kind": "quality",
+      "text": "Row counts: person 2694, visit_occurrence 1037, condition_occurrence 65332, drug_exposure 67707, measurement 44053, death 0. Every person has at least one condition row and at least one drug row.",
+      "level": "L1",
+      "gate": "G1",
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "death"]}
+    },
+    {
+      "id": "Q2",
+      "kind": "quirk",
+      "text": "Cohort size: 479 persons have the GI bleed concept, with exactly one GI bleed condition row each. That is about 17.8 percent of the 2694 persons.",
+      "level": "L1",
+      "gate": "G1",
+      "codes": ["192671"],
+      "scope": {"tables": ["condition_occurrence", "person"]}
+    },
+    {
+      "id": "Q3",
+      "kind": "quirk",
+      "text": "Exposure is exclusive and universal: every one of the 2694 persons has exactly one drug_exposure row for celecoxib or diclofenac, never both. Celecoxib 1844 persons, diclofenac 850 persons. A cohort without an unexposed comparator group follows; the comparison must be drug versus drug.",
+      "level": "L1",
+      "gate": "G1",
+      "codes": ["1118084", "1124300"],
+      "scope": {"tables": ["drug_exposure", "person"]}
+    },
+    {
+      "id": "Q4",
+      "kind": "quirk",
+      "text": "All 479 GI bleed persons have their celecoxib or diclofenac exposure start on or before the GI bleed start date. Split: 355 celecoxib, 124 diclofenac. Crude GI bleed share: about 19.3 percent of celecoxib users and about 14.6 percent of diclofenac users.",
+      "level": "L1",
+      "gate": "G1",
+      "codes": ["192671", "1118084", "1124300"],
+      "scope": {"tables": ["condition_occurrence", "drug_exposure"]}
+    },
+    {
+      "id": "Q5",
+      "kind": "quirk",
+      "text": "All 2694 celecoxib and diclofenac rows have days_supply 0 and an end date equal to the start date. Exposure duration and a risk window based on days_supply cannot be derived for the exposures of interest; the analyst must set a fixed risk window by rule.",
+      "level": "L1",
+      "gate": "G1",
+      "codes": ["1118084", "1124300"],
+      "scope": {"tables": ["drug_exposure"]}
+    },
+    {
+      "id": "Q6",
+      "kind": "quality",
+      "text": "Across all drug rows, 32904 of 67707 have days_supply 0, and 32904 rows have an end date equal to the start date. No end date is before its start date. Among rows with days_supply above 0, the median is 14 days and 263 rows exceed 365 days, with a maximum of 20608 days.",
+      "level": "L1",
+      "gate": "G1",
+      "scope": {"tables": ["drug_exposure"]}
+    },
+    {
+      "id": "Q7",
+      "kind": "quirk",
+      "text": "drug_exposure_id is not unique: 67707 rows hold 63323 distinct ids. 4384 ids appear on exactly two rows, each such pair has two different drug_type_concept_id values, and all but 3 pairs belong to two different persons. Do not use drug_exposure_id as a primary key; key on drug_exposure_id plus person_id.",
+      "level": "L1",
+      "gate": "G1",
+      "scope": {"tables": ["drug_exposure"]}
+    },
+    {
+      "id": "Q8",
+      "kind": "quirk",
+      "text": "drug_type_concept_id has two values. 38000177 (prescription written) covers 41997 rows and 103 drug concepts. 581452 (dispensed in outpatient office) covers 25710 rows and 10 drug concepts, all with days_supply 0 and a 2 to 3 character drug_source_value.",
+      "level": "L1",
+      "gate": "G1",
+      "codes": ["38000177", "581452"],
+      "scope": {"tables": ["drug_exposure"]}
+    },
+    {
+      "id": "Q9",
+      "kind": "quirk",
+      "text": "Row reading of drug_exposure confirms the shape behind Q7 and Q8: a shared drug_exposure_id pairs one prescription-written row with an unrelated dispensed-in-office row for a different drug, usually for a different person, so the collision is an id-generation artifact, not a duplicate event. Dispensed-in-office rows carry short numeric source codes that look like vaccine (CVX-style) codes, not NSAID codes.",
+      "level": "L2",
+      "gate": "G2",
+      "scope": {"tables": ["drug_exposure"]}
+    },
+    {
+      "id": "Q10",
+      "kind": "quirk",
+      "text": "visit_occurrence links poorly to events. It has 1037 rows for 890 persons, all with one visit_concept_id 9201 (inpatient). Of 65268 condition rows with a visit_occurrence_id, only 551 match a visit row. Of 67187 drug rows with a visit_occurrence_id, only 217 match. An inner join to visit_occurrence drops over 99 percent of events.",
+      "level": "L1",
+      "gate": "G1",
+      "scope": {"tables": ["visit_occurrence", "condition_occurrence", "drug_exposure"]}
+    },
+    {
+      "id": "Q11",
+      "kind": "quality",
+      "text": "The death table has 0 rows. Death cannot be used as an outcome or a censoring event.",
+      "level": "L1",
+      "gate": "G1",
+      "scope": {"tables": ["death"]}
+    },
+    {
+      "id": "Q12",
+      "kind": "quality",
+      "text": "measurement has 44053 rows over 55 concepts, but value_as_number, range_low, range_high, unit_source_value and value_source_value are null in every row, and unit_concept_id has one value. Measurements record only that a test happened, not its result. measurement_id also repeats: 2183 extra rows share an id.",
+      "level": "L1",
+      "gate": "G1",
+      "scope": {"tables": ["measurement"]}
+    },
+    {
+      "id": "Q13",
+      "kind": "quality",
+      "text": "Empty or constant columns: person location_id, provider_id and care_site_id are null in every row. condition_occurrence stop_reason, provider_id and condition_status_source_value are null in every row; condition_type_concept_id has one value 32020 (EHR encounter diagnosis); 8652 rows have no end date. drug_exposure sig, stop_reason, route_source_value and dose_unit_source_value are null in every row, and refills, quantity, route_concept_id and lot_number hold one value each. Person has gender_concept_id 8507 for 1321 persons and 8532 for 1373; race_concept_id 0 (unknown) for 451 persons. Year of birth spans 1908 to 1986.",
+      "level": "L1",
+      "gate": "G1",
+      "scope": {"tables": ["person", "condition_occurrence", "drug_exposure"]}
+    },
+    {
+      "id": "OQ1",
+      "kind": "open_question",
+      "text": "Why does person.ethnicity_source_value hold 24 distinct values when ethnicity_concept_id holds 2? Reading person rows would settle it, and that read was denied.",
+      "level": "L2",
+      "gate": "G3",
+      "scope": {"tables": ["person"]}
+    },
+    {
+      "id": "OQ2",
+      "kind": "open_question",
+      "text": "How much observation time does each person have before the index exposure, and do observation periods cover the GI bleed dates? Counts on observation_period would settle it, and that profile was not granted.",
+      "level": "L1",
+      "gate": "G4",
+      "scope": {"tables": ["observation_period"]}
+    },
+    {
+      "id": "OQ3",
+      "kind": "open_question",
+      "text": "Do condition_era and drug_era agree with the occurrence and exposure tables? Those tables were not in any gate, so no counts were run on them.",
+      "level": "L1",
+      "gate": null,
+      "scope": {"tables": ["condition_era", "drug_era"]}
+    },
+    {
+      "id": "OQ4",
+      "kind": "open_question",
+      "text": "Do the concept names this pack uses (GI hemorrhage, celecoxib, diclofenac, inpatient visit, drug type names, gender and race names) match the concept table shipped in this extract? Reading concept rows would settle it, and that read was denied.",
+      "level": "L2",
+      "gate": "G5",
+      "scope": {"tables": ["concept"]}
+    }
+  ]
+}

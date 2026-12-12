@@ -1,0 +1,129 @@
+{
+  "dataset": "OHDSI Eunomia GiBleed, OMOP CDM 5.3",
+  "data_pin": "a11ad148a6b1b1fafb75a1e40c504c887db76fa4:081b82e84c90e2904e02c26546e46412b01cce566071c77e0c4a355c2d0612f9",
+  "access_ceiling": "L2",
+  "read_order": ["definition", "quirk", "quality", "open_question"],
+  "access_log": [
+    {
+      "id": "g1",
+      "level": "L1",
+      "reason": "Counts and null rates are needed to size defaults and gaps.",
+      "operator_reply": "Yes, run counts and null rates on the clinical tables.",
+      "decision": "granted",
+      "scope": {"tables": ["person", "visit_occurrence", "condition_occurrence", "drug_exposure", "measurement", "death"]},
+      "host": "Claude Code",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "g2",
+      "level": "L2",
+      "reason": "Zero days_supply on half the drug records could be missing data or a real one-day record.",
+      "operator_reply": "Yes, read drug_exposure rows only.",
+      "decision": "granted",
+      "scope": {"tables": ["drug_exposure"]},
+      "host": "Claude Code",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "g3",
+      "level": "L2",
+      "reason": "race_concept_id 0 needs the source values to say what it stands for.",
+      "operator_reply": "No, do not read person rows.",
+      "decision": "denied",
+      "scope": {"tables": ["person"], "columns": ["race_source_value"]},
+      "host": "Claude Code",
+      "model": "claude-opus-5-5"
+    }
+  ],
+  "entries": [
+    {
+      "id": "d1",
+      "kind": "definition",
+      "text": "GI bleed means a condition_occurrence row with condition_concept_id 192671 (Gastrointestinal hemorrhage, SNOMED). Grain: a patient counts once, however many rows they have.",
+      "level": "L0",
+      "gate": null,
+      "scope": {"tables": ["concept", "condition_occurrence"]},
+      "codes": [192671]
+    },
+    {
+      "id": "d2",
+      "kind": "definition",
+      "text": "Female means person.gender_concept_id 8532. Male means 8507. No other gender values appear.",
+      "level": "L0",
+      "gate": null,
+      "scope": {"tables": ["person"]}
+    },
+    {
+      "id": "d3",
+      "kind": "definition",
+      "text": "479 distinct patients meet the GI bleed definition, and each has exactly one qualifying condition row.",
+      "level": "L1",
+      "gate": "g1",
+      "scope": {"tables": ["condition_occurrence"]}
+    },
+    {
+      "id": "q1",
+      "kind": "quirk",
+      "text": "Every visit_occurrence row uses visit_concept_id 9201 (Inpatient Visit). The table holds 1 distinct visit type, so visit type cannot split care settings.",
+      "level": "L1",
+      "gate": "g1",
+      "scope": {"tables": ["visit_occurrence"]}
+    },
+    {
+      "id": "q2",
+      "kind": "quirk",
+      "text": "64 condition_occurrence rows have no visit_occurrence_id, spread across 55 patients. An inner join to visits drops them.",
+      "level": "L1",
+      "gate": "g1",
+      "scope": {"tables": ["condition_occurrence"]}
+    },
+    {
+      "id": "q3",
+      "kind": "quirk",
+      "text": "32904 drug_exposure rows have days_supply 0. No row has a null days_supply.",
+      "level": "L1",
+      "gate": "g1",
+      "scope": {"tables": ["drug_exposure"]}
+    },
+    {
+      "id": "q4",
+      "kind": "quirk",
+      "text": "Every drug record with days_supply 0 ends on its start date, so it spans 0 days. These are one-day records, not missing durations. Do not impute a supply.",
+      "level": "L2",
+      "gate": "g2",
+      "scope": {"tables": ["drug_exposure"]}
+    },
+    {
+      "id": "qa1",
+      "kind": "quality",
+      "text": "measurement.value_as_number is empty: 0 measurement rows hold a numeric value. No lab-value metric can be built from this extract.",
+      "level": "L1",
+      "gate": "g1",
+      "scope": {"tables": ["measurement"]}
+    },
+    {
+      "id": "qa2",
+      "kind": "quality",
+      "text": "The death table has 0 rows. Mortality cannot be measured from this extract.",
+      "level": "L1",
+      "gate": "g1",
+      "scope": {"tables": ["death"]}
+    },
+    {
+      "id": "qa3",
+      "kind": "quality",
+      "text": "8652 condition_occurrence rows have no condition_end_date. Duration metrics on conditions need a rule for open rows.",
+      "level": "L1",
+      "gate": "g1",
+      "scope": {"tables": ["condition_occurrence"]}
+    },
+    {
+      "id": "o1",
+      "kind": "open_question",
+      "text": "451 patients have race_concept_id 0. What it stands for is open: the source values were not read, because the operator declined row access to person.",
+      "level": "L2",
+      "gate": "g3",
+      "scope": {"tables": ["person"], "columns": ["race_source_value"]}
+    }
+  ]
+}

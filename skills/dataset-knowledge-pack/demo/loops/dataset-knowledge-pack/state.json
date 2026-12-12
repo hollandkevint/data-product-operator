@@ -1,0 +1,7 @@
+{
+  "loop": "dataset-knowledge-pack",
+  "last_run": "2026-11-21",
+  "pack_verdict": "PASS",
+  "cold_run": "cold-demo.json",
+  "score": 10
+}

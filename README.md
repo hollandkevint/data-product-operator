@@ -119,7 +119,7 @@ The system grows in three layers. Use the one your problem needs.
 | Layer | Who | What is here |
 | --- | --- | --- |
 | Person | The data product operator | Skills for the nine jobs, a [glossary](GLOSSARY.md) and [first principles](docs/first-principles.md) |
-| Team | The data product team | [Team Loop](team-loop/README.md) for the daily and weekly cycle, and five loops, including the quarterly [strategy review](skills/strategy-review/SKILL.md) |
+| Team | The data product team | [Team Loop](team-loop/README.md) for the daily and weekly cycle, and six loops, including the quarterly [strategy review](skills/strategy-review/SKILL.md) |
 | Company | Data leaders across many products | On the roadmap only. Nothing here is built for it yet. |
 
 ## Jobs and skills
@@ -138,7 +138,7 @@ A skill is a Markdown file of instructions. Links open it directly. The jobs are
 | Job | Skills |
 | --- | --- |
 | J3 Define the metric, owner and contract | [Metric definitions](skills/metrics-definition/SKILL.md), [metric glossary](skills/metric-glossary/SKILL.md), [data dictionary grill](skills/data-dictionary-grill/SKILL.md), [pipeline quality](skills/data-pipeline-quality/SKILL.md), [Team Loop](skills/team-loop/SKILL.md) data contract |
-| J4 Build, check, ship and retire | [Model design](skills/data-model-design/SKILL.md), [quality assessment](skills/data-quality-assessment/SKILL.md), [data quality watch](skills/data-quality-watch/SKILL.md) (loop), [analytics agent](skills/analytics-agent/SKILL.md), [agent eval regression](skills/agent-eval-regression/SKILL.md) (loop), [shipping bridge](skills/shipping-bridge/SKILL.md), [launch and adoption](skills/launch-and-adoption/SKILL.md) |
+| J4 Build, check, ship and retire | [Model design](skills/data-model-design/SKILL.md), [quality assessment](skills/data-quality-assessment/SKILL.md), [data quality watch](skills/data-quality-watch/SKILL.md) (loop), [dataset knowledge pack](skills/dataset-knowledge-pack/SKILL.md) (loop), [analytics agent](skills/analytics-agent/SKILL.md), [agent eval regression](skills/agent-eval-regression/SKILL.md) (loop), [shipping bridge](skills/shipping-bridge/SKILL.md), [launch and adoption](skills/launch-and-adoption/SKILL.md) |
 
 ### Check outcome
 
@@ -160,7 +160,7 @@ A skill is a Markdown file of instructions. Links open it directly. The jobs are
 | --- | --- |
 | J9 Launch and drive adoption | [Launch and adoption](skills/launch-and-adoption/SKILL.md), [shipping bridge](skills/shipping-bridge/SKILL.md) |
 
-The five loops share one shape: a maker, a checker script, a state file and demo data. See the [loop pattern](docs/loop-pattern.md).
+The six loops share one shape: a maker, a checker script, a state file and demo data. See the [loop pattern](docs/loop-pattern.md).
 
 ### Analytics agents
 
